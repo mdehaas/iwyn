@@ -4,7 +4,7 @@ IWYN Dashboard
 Web interface for viewing ARP monitoring data
 """
 
-from flask import Flask, render_template, jsonify, request
+from flask import Flask, render_template, jsonify, request, send_file
 import ipaddress
 import sqlite3
 import logging
@@ -36,6 +36,11 @@ def get_db_connection():
 def index():
     """Main dashboard page"""
     return render_template('dashboard.html', version=VERSION)
+
+@app.route('/favicon.ico')
+def favicon():
+    """Icon for browsers that do not use the SVG icon in the page"""
+    return send_file('favicon.ico', mimetype='image/x-icon')
 
 @app.route('/api/arp-entries')
 def get_arp_entries():

@@ -377,6 +377,11 @@ class Api(Base):
         self.assertIn(f"IWYN {common.VERSION} ", page)
         self.assertIn("https://www.gnu.org/licenses/gpl-3.0.html", page)
 
+    def test_favicon(self):
+        with self.client.get("/favicon.ico") as response:
+            self.assertEqual((response.status_code, response.mimetype), (200, "image/x-icon"))
+            self.assertTrue(response.data.startswith(b"\0\0\1\0"))
+
     def test_status_and_outages(self):
         self.assertNotIn("secret", self.client.get("/api/status").text)
         with common.database() as conn:

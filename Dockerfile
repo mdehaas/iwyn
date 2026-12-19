@@ -24,7 +24,7 @@ RUN python3 -m venv /opt/venv \
 ENV PATH="/opt/venv/bin:$PATH"
 
 # Copy application files
-COPY *.py LICENSE ./
+COPY *.py LICENSE favicon.ico ./
 COPY templates/ templates/
 COPY entrypoint.sh /usr/local/bin/entrypoint.sh
 RUN chmod +x /usr/local/bin/entrypoint.sh
