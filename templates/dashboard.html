@@ -120,9 +120,9 @@ td.name { white-space: normal; overflow-wrap: anywhere; min-width: 200px; }
   <div class="wrap bar">
     <h1>IWYN <span class="tagline">I Watch Your Network</span></h1>
     <nav aria-label="Sections">
+      <a href="#overview">Overview</a>
       <a href="#devices">Devices</a>
       <a href="#events">Events</a>
-      <a href="#speed">Internet</a>
     </nav>
     <span id="updated" role="status">Loading…</span>
   </div>
@@ -137,7 +137,7 @@ td.name { white-space: normal; overflow-wrap: anywhere; min-width: 200px; }
     <div class="tile last"><div class="label">Speed test (Mbps)</div><div class="value" id="t-speed">–</div><div class="note" id="t-speed-note">&nbsp;</div></div>
   </div>
 
-  <section id="s-devices" aria-label="Devices">
+  <section id="s-devices" aria-label="Devices" hidden>
     <div class="controls">
       <input type="search" id="d-q" placeholder="Search name, maker, IP or MAC" aria-label="Search devices">
       <select id="d-status" aria-label="Status">
@@ -173,7 +173,7 @@ td.name { white-space: normal; overflow-wrap: anywhere; min-width: 200px; }
     <div class="more" id="e-more" hidden><button>Show more</button></div></div>
   </section>
 
-  <section id="s-speed" aria-label="Internet" hidden>
+  <section id="s-overview" aria-label="Overview">
     <div class="controls">
       <select id="p-days" aria-label="Period">
         <option value="7">Last 7 days</option><option value="30" selected>Last 30 days</option>
@@ -530,15 +530,15 @@ function drawChart(box, points, series, unit, perDay, height) {
 }
 
 /* ---- Navigation and refresh ---- */
-const tabs = ['devices', 'events', 'speed'];
-const tab = () => tabs.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'devices';
+const tabs = ['overview', 'devices', 'events'];
+const tab = () => tabs.includes(location.hash.slice(1)) ? location.hash.slice(1) : tabs[0];
 async function refresh() {
   const current = tab();
   try {
     await Promise.all([loadDevices(), loadChangeCount(), loadLatest(), loadOutageTile(), loadStatus(),
       current === 'events' ? loadEvents() : null,
       // redrawing would interrupt someone reading a chart
-      current === 'speed' && !document.querySelector('.tip:not([hidden])') ? loadSpeed() : null]);
+      current === 'overview' && !document.querySelector('.tip:not([hidden])') ? loadSpeed() : null]);
     $('updated').className = '';
     $('updated').textContent = 'Updated ' + new Date().toLocaleTimeString(undefined, {hour: '2-digit', minute: '2-digit'});
   } catch (e) {

@@ -81,9 +81,9 @@ http://localhost:5000
 The page refreshes itself every 30 seconds, follows the light or dark setting of your device and shows times in your own time zone.
 
 - **Summary**: devices online (seen in the last 15 minutes), new devices and MAC changes in the last 7 days, outages in the last 30 days, latest speed test
+- **Overview** (opens first): internet provider, outages, and download, upload and ping over time. Periods longer than 30 days show the average per day; every test is listed below the graphs
 - **Devices**: one row per MAC address, with manufacturer. Search, filter, sort by clicking a column header, export as JSON. Click a name to change it, or an IP address to see the events of that device
 - **Events**: new devices, known devices on a new address and MAC changes, filtered by period, type and text
-- **Internet**: outages, and download, upload and ping over time. Periods longer than 30 days show the average per day; every test is listed below the graphs
 - **Database viewer** (`/dbviewer`): run SELECT queries on the database
 
 ## 🔎 How devices are found
