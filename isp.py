@@ -20,7 +20,7 @@ from common import database, from_db, init_db, to_db, utcnow
 logger = logging.getLogger(__name__)
 
 HOST = "stat.ripe.net"
-TIMEOUT_SECONDS = 10
+TIMEOUT_SECONDS = 30  # RIPEstat is sometimes slow
 CHECK_EVERY = timedelta(hours=24)
 RETRY_AFTER_FAILURE = timedelta(minutes=15)
 # Networks whose registered owner is not the name people know
