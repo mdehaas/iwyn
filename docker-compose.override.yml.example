@@ -1,0 +1,56 @@
+# Docker Compose Override - Local Configuration Example
+# 
+# Copy this file to docker-compose.override.yml and customize for your local setup
+# This file will override settings in docker-compose.yml without modifying it
+#
+# More info: https://docs.docker.com/compose/extends/
+
+version: '3.8'
+
+services:
+  arpwatch:
+    # Uncomment to rebuild on every start (useful for development)
+    # build:
+    #   context: .
+    #   dockerfile: Dockerfile
+    
+    environment:
+      # Your local interfaces
+      - INTERFACES=eth0
+      
+      # Your timezone
+      - TZ=Europe/Amsterdam
+      
+      # Optional: Custom Flask port
+      # - FLASK_PORT=5000
+    
+    ports:
+      # Customize dashboard port if needed
+      - "5000:5000"
+      
+    volumes:
+      # Mount current directory for development (optional)
+      # - .:/app
+      
+      # Keep data persistent across restarts
+      - arpwatch-data:/var/lib/arpwatch
+    
+    # Optional: Resource limits
+    # deploy:
+    #   resources:
+    #     limits:
+    #       cpus: '0.5'
+    #       memory: 512M
+    #     reservations:
+    #       cpus: '0.25'
+    #       memory: 256M
+    
+    # Optional: Logging configuration
+    # logging:
+    #   driver: "json-file"
+    #   options:
+    #     max-size: "10m"
+    #     max-file: "3"
+
+volumes:
+  arpwatch-data:

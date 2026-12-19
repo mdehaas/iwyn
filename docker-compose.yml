@@ -1,0 +1,34 @@
+version: '3.8'
+
+services:
+  arpwatch:
+    build: .
+    container_name: arpwatch
+    # Host networking is often required for arpwatch to correctly see MAC addresses
+    # on the host's actual interfaces. Alternatively, you can use macvlan.
+    network_mode: host
+    # NET_RAW capability is required to sniff packets
+    cap_add:
+      - NET_ADMIN
+      - NET_RAW
+    environment:
+      # Configure the timezone
+      - TZ=Europe/Amsterdam
+      # Space-separated list of interfaces to monitor
+      - INTERFACES=eth0 wlan0
+      # Flask dashboard port (exposed on host)
+      - FLASK_PORT=5000
+      # Address that receives alerts (optional)
+      - WEBHOOK_URL=${WEBHOOK_URL:-}
+      # Speedtest interval in hours (default: 6)
+      - SPEEDTEST_INTERVAL_HOURS=6
+    volumes:
+      # Map a persistent volume so the ARP databases survive restarts
+      - arpwatch-data:/var/lib/arpwatch
+    ports:
+      # Expose the Flask dashboard on port 5000
+      - "5000:5000"
+    restart: unless-stopped
+
+volumes:
+  arpwatch-data:

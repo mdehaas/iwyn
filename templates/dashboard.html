@@ -1,0 +1,578 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>IWYN - I Watch Your Network</title>
+<style>
+:root {
+  color-scheme: light dark;
+  --page: #f5f6f7; --surface: #ffffff; --line: #e3e5e8; --grid: #ebedef;
+  --text: #191919; --muted: #5f6368; --accent: #1b64be; --hover: #f0f4fa;
+  --down: #257de0; --up: #f47230; --good: #0aac23; --warn: #fbb315;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #111213; --surface: #191919; --line: #303236; --grid: #282a2d;
+    --text: #efefef; --muted: #a3a6aa; --accent: #84b9f3; --hover: #23272d;
+    --down: #338ced; --up: #e76624;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--text); font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, "DejaVu Sans", sans-serif; }
+.wrap { max-width: 1200px; margin: 0 auto; padding: 0 20px; }
+header { background: var(--surface); border-bottom: 1px solid var(--line); }
+.bar { display: flex; align-items: center; gap: 28px; min-height: 56px; flex-wrap: wrap; }
+h1 { font-size: 18px; margin: 0; letter-spacing: .02em; white-space: nowrap; }
+.tagline { color: var(--muted); font-size: 13px; font-weight: 400; letter-spacing: 0; margin-left: 6px; }
+nav { display: flex; gap: 4px; align-self: stretch; }
+nav a { display: flex; align-items: center; padding: 0 12px; min-height: 44px; color: var(--muted); text-decoration: none; border-bottom: 2px solid transparent; }
+nav a:hover { color: var(--text); }
+nav a[aria-current] { color: var(--text); font-weight: 600; border-color: var(--accent); }
+#updated { margin-left: auto; color: var(--muted); font-size: 13px; }
+#updated.stale { color: var(--text); font-weight: 600; }
+.tiles { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; margin: 20px 0; }
+.tile { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; }
+.tile .label { color: var(--muted); font-size: 13px; }
+.tile .value { font-size: 26px; font-weight: 600; line-height: 1.3; }
+#t-speed { display: flex; gap: 20px; white-space: nowrap; }
+.arrow { color: var(--muted); font-weight: 400; margin-right: 4px; }
+.tile .note { color: var(--muted); font-size: 13px; }
+.controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 12px; }
+input, select, button { font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--line); border-radius: 6px; min-height: 40px; padding: 0 12px; }
+input[type=search] { flex: 1 1 240px; max-width: 360px; }
+button { cursor: pointer; }
+button:hover { background: var(--hover); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.count { color: var(--muted); font-size: 13px; margin-left: auto; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; margin-bottom: 16px; }
+.pad { padding: 16px; }
+.card h2 { font-size: 15px; margin: 0; }
+.sub { color: var(--muted); font-size: 13px; margin: 2px 0 10px; }
+.scroll { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; padding: 9px 14px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+tbody tr:last-child td { border-bottom: 0; }
+tbody tr:hover { background: var(--hover); }
+th { font-size: 13px; font-weight: 600; color: var(--muted); }
+th button { all: unset; cursor: pointer; }
+th button:hover { color: var(--text); }
+th button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+.mono { font-family: ui-monospace, "SF Mono", Consolas, "DejaVu Sans Mono", monospace; font-size: 13px; }
+.linkish { all: unset; cursor: pointer; color: var(--accent); }
+.linkish:hover { text-decoration: underline; }
+.linkish:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 8px; border: 2px solid var(--muted); }
+.dot.on { background: var(--good); border-color: var(--good); }
+.tag { display: inline-block; white-space: nowrap; word-break: normal; font-size: 12px; border: 1px solid var(--line); border-radius: 4px; padding: 1px 6px; margin-left: 8px; }
+.muted { color: var(--muted); }
+.empty { padding: 32px 16px; text-align: center; color: var(--muted); }
+.more { padding: 12px; text-align: center; border-top: 1px solid var(--line); }
+.legend { display: flex; gap: 18px; font-size: 13px; color: var(--muted); margin-bottom: 4px; }
+.key { display: inline-block; width: 16px; height: 2px; vertical-align: middle; margin-right: 6px; }
+.chart { position: relative; }
+.chart svg { display: block; width: 100%; touch-action: pan-y; }
+.chart text { fill: var(--muted); font-size: 12px; }
+.chart text.end { fill: var(--text); font-weight: 600; }
+.tip { position: absolute; top: 0; pointer-events: none; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 2px 8px rgba(0,0,0,.15); padding: 8px 10px; font-size: 13px; white-space: nowrap; }
+.tip b { font-size: 14px; }
+summary { cursor: pointer; padding: 14px 16px; font-weight: 600; min-height: 44px; }
+footer { color: var(--muted); font-size: 13px; padding: 4px 0 28px; }
+footer a { color: var(--accent); }
+.about { margin: 8px 0 0; }
+dialog { color: var(--text); background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 20px; width: min(420px, calc(100vw - 32px)); }
+dialog::backdrop { background: rgba(0,0,0,.4); }
+dialog h2 { font-size: 16px; margin: 0; }
+dialog input { width: 100%; }
+.buttons { display: flex; justify-content: flex-end; gap: 10px; }
+button.primary { background: #1b64be; border-color: #1b64be; color: #fff; }
+td.name { white-space: normal; overflow-wrap: anywhere; min-width: 200px; }
+.rename { all: unset; cursor: pointer; text-align: left; }
+.rename:hover { text-decoration: underline; }
+.rename:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.maker { max-width: 190px; overflow: hidden; text-overflow: ellipsis; }
+.second { display: block; font-size: 13px; color: var(--muted); }
+.who { display: flex; align-items: flex-start; }
+.who .dot { flex: none; margin-top: 7px; }
+[hidden] { display: none !important; }
+@media (max-width: 800px) {
+  .wrap { padding: 0 12px; }
+  .bar { gap: 8px 20px; padding-top: 8px; }
+  nav { order: 3; width: 100%; }
+  nav a { flex: 1; justify-content: center; padding: 0 4px; }
+  .tile.last { grid-column: span 2; }
+  .tiles { grid-template-columns: 1fr 1fr; gap: 8px; margin: 12px 0; }
+  .tile { padding: 10px 12px; }
+  .tile .value { font-size: 21px; }
+  #t-speed { gap: 10px; }
+  .arrow { margin-right: 1px; }
+  th, td { padding: 9px 10px; }
+  .wide { display: none; }
+  nav a { white-space: nowrap; font-size: 14px; }
+  td.name { white-space: normal; word-break: break-all; min-width: 130px; max-width: 150px; }
+  input[type=search] { max-width: none; flex-basis: 100%; }
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap bar">
+    <h1>IWYN <span class="tagline">I Watch Your Network</span></h1>
+    <nav aria-label="Sections">
+      <a href="#devices">Devices</a>
+      <a href="#events">Events</a>
+      <a href="#speed">Internet</a>
+    </nav>
+    <span id="updated" role="status">Loading…</span>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="tiles">
+    <div class="tile"><div class="label">Devices online</div><div class="value" id="t-online">–</div><div class="note" id="t-total">&nbsp;</div></div>
+    <div class="tile"><div class="label">New devices</div><div class="value" id="t-new">–</div><div class="note">last 7 days</div></div>
+    <div class="tile"><div class="label">MAC changes</div><div class="value" id="t-changes">–</div><div class="note">last 7 days</div></div>
+    <div class="tile"><div class="label">Outages</div><div class="value" id="t-outages">–</div><div class="note" id="t-outages-note">last 30 days</div></div>
+    <div class="tile last"><div class="label">Speed test (Mbps)</div><div class="value" id="t-speed">–</div><div class="note" id="t-speed-note">&nbsp;</div></div>
+  </div>
+
+  <section id="s-devices" aria-label="Devices">
+    <div class="controls">
+      <input type="search" id="d-q" placeholder="Search name, maker, IP or MAC" aria-label="Search devices">
+      <select id="d-status" aria-label="Status">
+        <option value="">All devices</option><option value="online">Online</option>
+        <option value="offline">Offline</option><option value="recent">New in last 7 days</option>
+      </select>
+      <select id="d-if" aria-label="Network"><option value="">All networks</option></select>
+      <button id="d-export">Export JSON</button>
+      <span class="count" id="d-count"></span>
+    </div>
+    <div class="card"><div class="scroll"><table>
+      <thead><tr id="d-head"></tr></thead><tbody id="d-body"></tbody>
+    </table></div><div class="empty" id="d-empty" hidden>No devices match these filters.</div></div>
+  </section>
+
+  <section id="s-events" aria-label="Events" hidden>
+    <div class="controls">
+      <select id="e-days" aria-label="Period">
+        <option value="1">Last 24 hours</option><option value="7">Last 7 days</option>
+        <option value="30">Last 30 days</option><option value="0" selected>All time</option>
+      </select>
+      <select id="e-type" aria-label="Event type">
+        <option value="">All events</option><option value="NEW_DEVICE">New device</option><option value="NEW_ENTRY">New address</option>
+        <option value="MAC_CHANGE">MAC change</option>
+      </select>
+      <input type="search" id="e-q" placeholder="Search name, IP or MAC" aria-label="Search events">
+      <span class="count" id="e-count"></span>
+    </div>
+    <div class="card"><div class="scroll"><table>
+      <thead><tr><th>Time</th><th>Event</th><th>IP address</th><th>Name</th><th>MAC address</th><th class="wide">Network</th></tr></thead>
+      <tbody id="e-body"></tbody>
+    </table></div><div class="empty" id="e-empty" hidden>No events match these filters.</div>
+    <div class="more" id="e-more" hidden><button>Show more</button></div></div>
+  </section>
+
+  <section id="s-speed" aria-label="Internet" hidden>
+    <div class="controls">
+      <select id="p-days" aria-label="Period">
+        <option value="7">Last 7 days</option><option value="30" selected>Last 30 days</option>
+        <option value="90">Last 90 days</option><option value="36500">All time</option>
+      </select>
+      <span class="count" id="p-count"></span>
+    </div>
+    <div class="card pad">
+      <h2>Download and upload</h2><p class="sub" id="p-sub1"></p>
+      <div class="legend"><span><i class="key" style="background:var(--down)"></i>Download</span><span><i class="key" style="background:var(--up)"></i>Upload</span></div>
+      <div class="chart" id="c-speed"></div>
+    </div>
+    <div class="card pad">
+      <h2>Ping</h2><p class="sub" id="p-sub2"></p>
+      <div class="chart" id="c-ping"></div>
+    </div>
+    <div class="card"><div class="pad"><h2>Outages</h2><p class="sub" id="o-sub"></p></div>
+      <div class="scroll" id="o-table" hidden><table>
+        <thead><tr><th>Start</th><th>End</th><th class="num">Duration</th></tr></thead><tbody id="o-body"></tbody>
+      </table></div></div>
+    <details class="card"><summary>All tests in this period</summary><div class="scroll"><table>
+      <thead><tr><th>Time</th><th class="num">Download (Mbps)</th><th class="num">Upload (Mbps)</th><th class="num">Ping (ms)</th><th>Result</th></tr></thead>
+      <tbody id="p-body"></tbody>
+    </table></div></details>
+  </section>
+
+  <footer>Online means seen in the last 15 minutes. <span id="f-alerts"></span> <a href="/dbviewer">Database viewer</a>
+    <p class="about">IWYN v{{ version }} · © 2026 Marcel de Haas · Free software without warranty, licensed under <a href="https://www.gnu.org/licenses/gpl-3.0.html" target="_blank" rel="noopener noreferrer">GPL 3.0 or later</a></p>
+  </footer>
+</main>
+
+<dialog id="rename" aria-labelledby="r-title">
+  <form method="dialog">
+    <h2 id="r-title">Name this device</h2>
+    <p class="sub" id="r-info"></p>
+    <input id="r-name" maxlength="64" aria-label="Name" autocomplete="off" placeholder="Leave empty to remove the name">
+    <p class="sub" id="r-error" role="alert"></p>
+    <div class="buttons"><button type="button" id="r-cancel">Cancel</button><button type="submit" class="primary">Save</button></div>
+  </form>
+</dialog>
+
+<script>
+const $ = id => document.getElementById(id);
+// Hostnames and other values come from the network: only ever add them as text
+function h(tag, props, ...kids) {
+  const el = Object.assign(document.createElement(tag), props);
+  el.append(...kids.filter(k => k != null));
+  return el;
+}
+const svg = (tag, attrs, text) => {
+  const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
+  for (const k in attrs) el.setAttribute(k, attrs[k]);
+  if (text != null) el.textContent = text;
+  return el;
+};
+// The database stores UTC without a zone
+const toDate = s => new Date(s.replace(' ', 'T') + 'Z');
+const fmtFull = d => d.toLocaleString(undefined, {day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit'});
+const fmtDay = d => d.toLocaleDateString(undefined, {day: 'numeric', month: 'short'});
+function ago(d) {
+  const min = Math.max(0, Math.round((Date.now() - d) / 60000));
+  if (min < 1) return 'just now';
+  if (min < 60) return min + ' min ago';
+  if (min < 48 * 60) return Math.round(min / 60) + ' h ago';
+  return Math.round(min / 1440) + ' days ago';
+}
+async function api(path, options) {
+  const res = await fetch(path, options);
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || res.status);
+  return data;
+}
+
+// Without a DNS name the collector stores the address itself as the name
+const named = d => ({...d, hostname: d.hostname === d.ip_address ? null : d.hostname});
+const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
+/* ---- Devices ---- */
+let devices = [], sort = {key: 'last_seen', dir: -1};
+const ipKey = ip => ip.split('.').reduce((n, part) => n * 256 + Number(part), 0);
+const columns = [
+  {key: 'label', label: 'Name'}, {key: 'ip_address', label: 'IP address'},
+  {key: 'maker', label: 'Manufacturer', cls: 'wide'},
+  {key: 'mac_address', label: 'MAC address'}, {key: 'interface', label: 'Network', cls: 'wide'},
+  {key: 'last_seen', label: 'Last seen'}, {key: 'first_seen', label: 'First seen', cls: 'wide'},
+];
+function compare(a, b) {
+  const k = sort.key;
+  if (k === 'ip_address') return (ipKey(a[k]) - ipKey(b[k])) * sort.dir;
+  if (!a[k] !== !b[k]) return a[k] ? -1 : 1;  // unnamed devices always last
+  return String(a[k] || '').localeCompare(String(b[k] || ''), undefined, {numeric: true}) * sort.dir
+    || ipKey(a.ip_address) - ipKey(b.ip_address);
+}
+function renderHead() {
+  $('d-head').replaceChildren(...columns.map(c => {
+    const active = sort.key === c.key;
+    const btn = h('button', {onclick: () => {
+      sort = {key: c.key, dir: active ? -sort.dir : (c.key.endsWith('_seen') ? -1 : 1)};
+      renderHead(); renderDevices();
+      $('d-head').children[columns.indexOf(c)].firstChild.focus();
+    }}, c.label + (active ? (sort.dir > 0 ? ' ↑' : ' ↓') : ''));
+    const th = h('th', {className: c.cls || ''}, btn);
+    if (active) th.setAttribute('aria-sort', sort.dir > 0 ? 'ascending' : 'descending');
+    return th;
+  }));
+}
+function renderDevices() {
+  const q = $('d-q').value.trim().toLowerCase(), status = $('d-status').value, net = $('d-if').value;
+  const rows = devices.filter(d =>
+    (!q || [d.name, d.hostname, d.manufacturer, d.mac_address, d.ip_address, ...d.other_addresses].some(v => (v || '').toLowerCase().includes(q))) &&
+    (!net || d.interface === net) &&
+    (!status || (status === 'online' ? d.online : status === 'offline' ? !d.online : d.recent))
+  ).sort(compare);
+  $('d-body').replaceChildren(...rows.map(d => {
+    const last = toDate(d.last_seen), first = toDate(d.first_seen);
+    return h('tr', {},
+      h('td', {className: 'name'}, h('div', {className: 'who'}, h('span', {className: 'dot' + (d.online ? ' on' : ''), title: d.online ? 'Online' : 'Offline'}), h('div', {},
+        h('button', {className: 'rename' + (d.label ? '' : ' muted'), title: 'Change name', onclick: () => rename(d)}, d.label || 'Unknown'),
+        d.recent ? h('span', {className: 'tag'}, 'New') : null,
+        d.name && d.hostname ? h('span', {className: 'second'}, d.hostname) : null))),
+      h('td', {}, h('button', {className: 'linkish mono', title: 'Show events for this device', onclick: () => showEvents(d.mac_address)}, d.ip_address),
+        d.other_addresses.length ? h('span', {className: 'tag', title: 'Also: ' + d.other_addresses.join(', ')}, '+' + d.other_addresses.length) : null),
+      h('td', {className: 'wide maker', title: d.private_mac ? 'This device uses a random or virtual MAC address' : d.maker}, d.private_mac ? h('span', {className: 'muted'}, d.maker) : d.maker),
+      h('td', {className: 'mono'}, d.mac_address),
+      h('td', {className: 'wide'}, d.interface || ''),
+      h('td', {title: fmtFull(last)}, d.online ? 'Online' : ago(last)),
+      h('td', {className: 'wide'}, first.toLocaleDateString(undefined, {day: 'numeric', month: 'short', year: 'numeric'})));
+  }));
+  $('d-empty').hidden = rows.length > 0;
+  $('d-count').textContent = rows.length === devices.length ? plural(rows.length, 'device') : `${rows.length} of ${devices.length} devices`;
+}
+async function loadDevices() {
+  devices = (await api('/api/devices')).devices.map(d => ({...d, label: d.name || d.hostname, maker: d.private_mac ? 'Private address' : d.manufacturer || ''}));
+  const nets = [...new Set(devices.map(d => d.interface).filter(Boolean))].sort();
+  if (nets.join() !== [...$('d-if').options].slice(1).map(o => o.value).join()) {
+    const current = $('d-if').value;
+    $('d-if').replaceChildren(h('option', {value: ''}, 'All networks'), ...nets.map(n => h('option', {value: n}, n)));
+    $('d-if').value = nets.includes(current) ? current : '';
+  }
+  $('t-online').textContent = devices.filter(d => d.online).length;
+  $('t-total').textContent = `of ${devices.length} known`;
+  $('t-new').textContent = devices.filter(d => d.recent).length;
+  renderDevices();
+}
+
+let renaming = null;
+function rename(device) {
+  renaming = device;
+  $('r-info').textContent = [device.hostname, device.maker, device.ip_address, device.mac_address].filter(Boolean).join(', ');
+  $('r-name').value = device.name || '';
+  $('r-error').textContent = '';
+  $('rename').showModal();
+  $('r-name').select();
+}
+$('r-cancel').addEventListener('click', () => $('rename').close());
+$('rename').querySelector('form').addEventListener('submit', async ev => {
+  ev.preventDefault();
+  try {
+    await api(`/api/devices/${renaming.mac_address}/name`, {
+      method: 'PUT', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({name: $('r-name').value})});
+    $('rename').close();
+    refresh();
+  } catch (e) {
+    $('r-error').textContent = 'Not saved: ' + e.message;
+  }
+});
+
+/* ---- Events ---- */
+const PAGE = 100;
+let eventLimit = PAGE, eventRequest = 0;
+async function loadEvents() {
+  const id = ++eventRequest;
+  const params = new URLSearchParams({type: $('e-type').value, days: $('e-days').value, q: $('e-q').value.trim(), limit: eventLimit});
+  const {events, total} = await api('/api/arp-events?' + params);
+  if (id !== eventRequest) return;  // a newer filter is already loading
+  $('e-body').replaceChildren(...events.map(named).map(e => {
+    const change = e.event_type === 'MAC_CHANGE';
+    return h('tr', {},
+      h('td', {}, fmtFull(toDate(e.timestamp))),
+      h('td', {}, {MAC_CHANGE: 'MAC change', NEW_DEVICE: 'New device', NEW_ENTRY: 'New address'}[e.event_type] || e.event_type),
+      h('td', {className: 'mono'}, e.ip_address),
+      h('td', {className: 'name'}, e.name || e.hostname || h('span', {className: 'muted'}, 'Unknown')),
+      h('td', {className: 'mono'}, change ? h('span', {className: 'muted'}, e.old_mac_address + ' → ') : null, e.mac_address),
+      h('td', {className: 'wide'}, e.interface || ''));
+  }));
+  $('e-empty').hidden = total > 0;
+  $('e-more').hidden = events.length >= total || eventLimit >= 1000;
+  $('e-count').textContent = events.length < total ? `${events.length} of ${total} events` : plural(total, 'event');
+}
+async function loadChangeCount() {
+  $('t-changes').textContent = (await api('/api/arp-events?type=MAC_CHANGE&days=7&limit=1')).total;
+}
+function showEvents(mac) {
+  $('e-q').value = mac; $('e-type').value = ''; $('e-days').value = '0'; eventLimit = PAGE;
+  location.hash = 'events';
+}
+
+/* ---- Internet speed ---- */
+let tests = [];
+async function loadLatest() {
+  const t = await api('/api/speedtest-latest');
+  if (!t) return;
+  const speed = (arrow, label, mbps) => {
+    const icon = h('span', {className: 'arrow', title: label}, arrow);
+    icon.setAttribute('role', 'img');
+    icon.setAttribute('aria-label', label);
+    return h('span', {}, icon, Math.round(mbps));
+  };
+  $('t-speed').replaceChildren(speed('↓', 'Download', t.download_mbps), speed('↑', 'Upload', t.upload_mbps));
+  $('t-speed-note').textContent = `${t.ping_ms == null ? '' : Math.round(t.ping_ms) + ' ms ping, '}${ago(toDate(t.timestamp))}`;
+}
+function duration(seconds) {
+  if (seconds < 60) return seconds + ' s';
+  const min = Math.round(seconds / 60);
+  return min < 60 ? min + ' min' : Math.floor(min / 60) + ' h ' + min % 60 + ' min';
+}
+async function loadOutageTile() {
+  const outages = await api('/api/outages?days=30');
+  const now = outages.find(o => !o.ended_at);
+  $('t-outages').textContent = now ? 'Down' : outages.length;
+  $('t-outages-note').textContent = now ? 'for ' + duration(now.duration_seconds) : 'last 30 days';
+}
+async function loadStatus() {
+  const s = await api('/api/status');
+  $('f-alerts').textContent = !s.alerts_on ? 'Alerts are off: no webhook is set.'
+    : s.alerts_error ? `Alerts are on, but ${plural(s.alerts_pending, 'alert')} could not be delivered yet: ${s.alerts_error}.`
+    : s.learning_until ? `Alerts are on. New devices are announced from ${toDate(s.learning_until).toLocaleTimeString(undefined, {hour: '2-digit', minute: '2-digit'})}.`
+    : 'Alerts are on.';
+}
+let speedRequest = 0;
+async function loadSpeed() {
+  const id = ++speedRequest;
+  const [result, outages] = await Promise.all([
+    api('/api/speedtest-results?days=' + $('p-days').value), api('/api/outages?days=' + $('p-days').value)]);
+  if (id !== speedRequest) return;
+  const total = outages.reduce((sum, o) => sum + o.duration_seconds, 0);
+  $('o-sub').textContent = outages.length ? `${plural(outages.length, 'outage')}, ${duration(total)} in total` : 'No outages recorded in this period.';
+  $('o-table').hidden = !outages.length;
+  $('o-body').replaceChildren(...outages.map(o => h('tr', {}, h('td', {}, fmtFull(toDate(o.started_at))),
+    h('td', {}, o.ended_at ? fmtFull(toDate(o.ended_at)) : 'Still down'), h('td', {className: 'num'}, duration(o.duration_seconds)))));
+  tests = result.reverse().map(t => ({...t, date: toDate(t.timestamp), ok: t.status === 'success'}));
+  renderSpeed();
+}
+function daily(points) {
+  const days = new Map();
+  for (const p of points) {
+    const d = new Date(p.date.getFullYear(), p.date.getMonth(), p.date.getDate(), 12);
+    if (!days.has(+d)) days.set(+d, []);
+    days.get(+d).push(p);
+  }
+  const avg = (list, k) => {
+    const values = list.map(p => p[k]).filter(v => v != null);
+    return values.length ? values.reduce((a, b) => a + b, 0) / values.length : null;
+  };
+  return [...days].map(([d, list]) => ({date: new Date(d), download_mbps: avg(list, 'download_mbps'), upload_mbps: avg(list, 'upload_mbps'), ping_ms: avg(list, 'ping_ms')}));
+}
+function renderSpeed() {
+  const ok = tests.filter(t => t.ok), failed = tests.length - ok.length;
+  const perDay = Number($('p-days').value) > 30;
+  const points = perDay ? daily(ok) : ok;
+  $('p-count').textContent = plural(tests.length, 'test') + (failed ? `, ${failed} failed` : '');
+  $('p-sub1').textContent = 'Mbps, ' + (perDay ? 'average per day' : 'every test');
+  $('p-sub2').textContent = 'Milliseconds, ' + (perDay ? 'average per day' : 'every test') + '. Lower is better.';
+  drawChart($('c-speed'), points, [{key: 'download_mbps', label: 'Download', color: 'var(--down)'}, {key: 'upload_mbps', label: 'Upload', color: 'var(--up)'}], 'Mbps', perDay, 260);
+  drawChart($('c-ping'), points.filter(p => p.ping_ms != null), [{key: 'ping_ms', label: 'Ping', color: 'var(--down)'}], 'ms', perDay, 180);
+  $('p-body').replaceChildren(...[...tests].reverse().map(t => h('tr', {},
+    h('td', {}, fmtFull(t.date)),
+    ...['download_mbps', 'upload_mbps', 'ping_ms'].map(k => h('td', {className: 'num'}, t.ok && t[k] != null ? t[k].toFixed(1) : '–')),
+    h('td', {}, t.ok ? 'OK' : 'Failed' + (t.error_message ? ': ' + t.error_message : '')))));
+}
+function niceStep(max) {
+  const raw = max / 4, mag = 10 ** Math.floor(Math.log10(raw));
+  return [1, 2, 2.5, 5, 10].find(m => m * mag >= raw) * mag;
+}
+function drawChart(box, points, series, unit, perDay, height) {
+  if (!points.length) { box.replaceChildren(h('div', {className: 'empty'}, 'No successful speed tests in this period.')); return; }
+  const width = box.clientWidth;
+  if (!width) return;
+  const m = {top: 10, right: 46, bottom: 24, left: 40};
+  const step = niceStep(Math.max(1, ...points.flatMap(p => series.map(s => p[s.key]))));
+  const top = Math.ceil(Math.max(...points.flatMap(p => series.map(s => p[s.key]))) / step) * step || step;
+  // The axis covers the whole selected period, or everything from the first test
+  const days = Number($('p-days').value);
+  const t1 = Math.max(Date.now(), +points[points.length - 1].date);
+  const t0 = days > 3650 ? Math.min(+points[0].date, t1 - 3600000) : t1 - days * 86400000;
+  const x = t => m.left + (t - t0) / (t1 - t0) * (width - m.left - m.right);
+  const y = v => height - m.bottom - v / top * (height - m.top - m.bottom);
+  const root = svg('svg', {height, viewBox: `0 0 ${width} ${height}`, tabindex: 0, role: 'img',
+    'aria-label': `${series.map(s => s.label).join(' and ')} over time in ${unit}. Use the arrow keys to read values; all tests are in the table below.`});
+  for (let v = 0; v <= top + step / 2; v += step) {
+    root.append(svg('line', {x1: m.left, x2: width - m.right, y1: y(v), y2: y(v), stroke: 'var(--grid)'}),
+      svg('text', {x: m.left - 8, y: y(v) + 4, 'text-anchor': 'end'}, +v.toFixed(1)));
+  }
+  const ticks = Math.max(2, Math.min(7, Math.floor((width - m.left - m.right) / 90)));
+  let previous = '';
+  for (let i = 0; i < ticks; i++) {
+    const t = t0 + (t1 - t0) * i / (ticks - 1), label = fmtDay(new Date(t));
+    if (label !== previous) root.append(svg('text', {x: x(t), y: height - 6, 'text-anchor': i ? (i === ticks - 1 ? 'end' : 'middle') : 'start'}, label));
+    previous = label;
+  }
+  const GAP = 2 * 86400000;  // do not draw a line through periods without tests
+  const endLabels = [];
+  for (const s of series) {
+    let path = '';
+    points.forEach((p, i) => { path += (i && p.date - points[i - 1].date <= GAP ? 'L' : 'M') + x(+p.date).toFixed(1) + ' ' + y(p[s.key]).toFixed(1); });
+    const last = points[points.length - 1];
+    root.append(svg('path', {d: path, fill: 'none', stroke: s.color, 'stroke-width': 2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round'}),
+      svg('circle', {cx: x(+last.date), cy: y(last[s.key]), r: 4, fill: s.color, stroke: 'var(--surface)', 'stroke-width': 2}));
+    const ly = y(last[s.key]) + 4;
+    if (endLabels.every(o => Math.abs(o - ly) > 14)) {
+      root.append(svg('text', {class: 'end', x: x(+last.date) + 9, y: ly}, Math.round(last[s.key])));
+      endLabels.push(ly);
+    }
+  }
+  const cross = svg('line', {y1: m.top, y2: height - m.bottom, stroke: 'var(--muted)', visibility: 'hidden'});
+  const dots = series.map(s => svg('circle', {r: 4, fill: s.color, stroke: 'var(--surface)', 'stroke-width': 2, visibility: 'hidden'}));
+  root.append(cross, ...dots);
+  const tip = h('div', {className: 'tip', hidden: true});
+  let index = points.length - 1;
+  const show = i => {
+    index = Math.max(0, Math.min(points.length - 1, i));
+    const p = points[index], px = x(+p.date);
+    cross.setAttribute('x1', px); cross.setAttribute('x2', px); cross.setAttribute('visibility', 'visible');
+    dots.forEach((dot, n) => { dot.setAttribute('cx', px); dot.setAttribute('cy', y(p[series[n].key])); dot.setAttribute('visibility', 'visible'); });
+    tip.replaceChildren(h('div', {className: 'muted'}, perDay ? fmtDay(p.date) + ' ' + p.date.getFullYear() : fmtFull(p.date)),
+      ...series.map(s => { const key = h('i', {className: 'key'}); key.style.background = s.color; return h('div', {}, key, h('b', {}, p[s.key].toFixed(1) + ' ' + unit), ' ' + s.label); }));
+    tip.hidden = false;
+    tip.style.left = (px + 12 + tip.offsetWidth > width ? Math.max(0, px - 12 - tip.offsetWidth) : px + 12) + 'px';
+  };
+  const hide = () => { tip.hidden = true; [cross, ...dots].forEach(el => el.setAttribute('visibility', 'hidden')); };
+  const onPointer = ev => {
+    const px = ev.clientX - root.getBoundingClientRect().left;
+    let best = 0;
+    points.forEach((p, i) => { if (Math.abs(x(+p.date) - px) < Math.abs(x(+points[best].date) - px)) best = i; });
+    show(best);
+  };
+  root.addEventListener('pointermove', onPointer);
+  root.addEventListener('pointerdown', onPointer);
+  root.addEventListener('pointerleave', hide);
+  root.addEventListener('focus', () => { if (root.matches(':focus-visible')) show(index); });
+  root.addEventListener('blur', hide);
+  root.addEventListener('keydown', ev => {
+    const move = {ArrowLeft: index - 1, ArrowRight: index + 1, Home: 0, End: points.length - 1}[ev.key];
+    if (move !== undefined) { ev.preventDefault(); show(move); }
+  });
+  box.replaceChildren(root, tip);
+}
+
+/* ---- Navigation and refresh ---- */
+const tabs = ['devices', 'events', 'speed'];
+const tab = () => tabs.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'devices';
+async function refresh() {
+  const current = tab();
+  try {
+    await Promise.all([loadDevices(), loadChangeCount(), loadLatest(), loadOutageTile(), loadStatus(),
+      current === 'events' ? loadEvents() : null,
+      // redrawing would interrupt someone reading a chart
+      current === 'speed' && !document.querySelector('.tip:not([hidden])') ? loadSpeed() : null]);
+    $('updated').className = '';
+    $('updated').textContent = 'Updated ' + new Date().toLocaleTimeString(undefined, {hour: '2-digit', minute: '2-digit'});
+  } catch (e) {
+    console.error(e);
+    $('updated').className = 'stale';
+    $('updated').textContent = 'Could not refresh, trying again';
+  }
+}
+function showTab() {
+  for (const t of tabs) $('s-' + t).hidden = t !== tab();
+  for (const a of document.querySelectorAll('nav a')) {
+    if (a.hash === '#' + tab()) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+  }
+  refresh();
+}
+const later = fn => { let timer; return () => { clearTimeout(timer); timer = setTimeout(fn, 250); }; };
+$('d-export').addEventListener('click', () => {
+  const url = URL.createObjectURL(new Blob([JSON.stringify(devices, null, 2)], {type: 'application/json'}));
+  h('a', {href: url, download: `iwyn-devices-${new Date().toISOString().slice(0, 10)}.json`}).click();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+});
+$('d-q').addEventListener('input', renderDevices);
+$('d-status').addEventListener('change', renderDevices);
+$('d-if').addEventListener('change', renderDevices);
+const filterEvents = () => { eventLimit = PAGE; refresh(); };
+$('e-q').addEventListener('input', later(filterEvents));
+$('e-type').addEventListener('change', filterEvents);
+$('e-days').addEventListener('change', filterEvents);
+$('e-more').firstChild.addEventListener('click', () => { eventLimit = Math.min(1000, eventLimit + PAGE); refresh(); });
+$('p-days').addEventListener('change', refresh);
+let drawnWidth = 0;
+new ResizeObserver(() => {
+  const width = $('c-speed').clientWidth;
+  if (width && width !== drawnWidth && tests.length) renderSpeed();
+  drawnWidth = width;
+}).observe($('c-speed'));
+window.addEventListener('hashchange', showTab);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
+setInterval(() => { if (!document.hidden) refresh(); }, 30000);
+renderHead();
+showTab();
+</script>
+</body>
+</html>
