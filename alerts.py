@@ -18,8 +18,8 @@ from common import database, from_db, init_db, local_time, to_db, utcnow
 
 logger = logging.getLogger(__name__)
 
-EVENTS = ("new_device", "mac_change", "outage_started", "outage_ended")
-DEFAULT_EVENTS = "new_device outage_started outage_ended"
+EVENTS = ("new_device", "mac_change", "outage_started", "outage_ended", "isp_changed")
+DEFAULT_EVENTS = "new_device outage_started outage_ended isp_changed"
 GIVE_UP_AFTER = timedelta(days=3)
 
 
@@ -88,6 +88,12 @@ def outage_ended(conn, outage_id, started, ended):
            "ended_at": to_db(ended).replace(" ", "T") + "Z", "duration_seconds": seconds})
     # Everything that waited for the connection can go now
     conn.execute("UPDATE alerts SET next_attempt = ? WHERE status = 'pending'", (to_db(utcnow()),))
+
+
+def isp_changed(conn, old, new):
+    queue(conn, "isp_changed", "Other internet provider",
+          f"The internet connection now uses {new['name']} (AS{new['asn']}) instead of {old['name']} (AS{old['asn']})",
+          {"isp": new["name"], "asn": new["asn"], "old_isp": old["name"], "old_asn": old["asn"]})
 
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):

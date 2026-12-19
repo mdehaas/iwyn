@@ -116,6 +116,7 @@ Set `WEBHOOK_URL` to receive alerts as an HTTP POST with JSON:
 | `mac_change` | An IP address moves to another MAC address | no |
 | `outage_started` | The internet is down. Only arrives during the outage if the webhook is on your own network | yes |
 | `outage_ended` | The internet is back, with start, end and duration | yes |
+| `isp_changed` | The connection uses another provider, such as a backup line | yes |
 
 - Alerts that cannot be delivered are kept and retried for 3 days. If `outage_started` is still waiting when the internet returns, only `outage_ended` is sent.
 - There are no `new_device` alerts in the first hour after the first start, while the existing devices are being found.
@@ -126,6 +127,12 @@ Home Assistant: create an automation with a Webhook trigger, use `http://<home a
 ## 🌐 Outage detection
 
 Every minute IWYN connects to three public services. If none of them answers three times in a row (about 20 to 35 seconds), an outage is recorded from the first failure. Outages shorter than a minute can be missed.
+
+## 🏢 Internet provider
+
+Once a day, after an outage and before each speed test, IWYN looks up which network (AS number) the connection belongs to and who owns it now, with [RIPEstat](https://stat.ripe.net) from the RIPE NCC. Names follow the official registration, so they change after a merger. RIPEstat sees your public IP address; IWYN does not store it. If a lookup fails, the last known provider stays.
+
+A provider that uses the network of another one shows up as the owner of that network. Set your own name with `ISP_NAMES`, for example `ISP_NAMES=1136=My provider, 33915=Ziggo`. Show the provider: `docker compose exec arpwatch python3 /app/isp.py`
 
 ## 📂 File Structure
 
@@ -139,6 +146,7 @@ Every minute IWYN connects to three public services. If none of them answers thr
 ├── common.py              # Database and shared helpers
 ├── netscan.py             # ARP scan and other ways to see devices
 ├── outage_monitor.py      # Internet outage detection
+├── isp.py                 # Internet provider lookup
 ├── alerts.py              # Webhook alerts
 ├── tests/                 # Unit tests
 ├── dashboard.py           # Flask web application
@@ -229,7 +237,7 @@ Names a device. Send `{"name": "Living room TV"}`; an empty name removes it.
 Returns outages with `started_at`, `ended_at` (null while it is going on) and `duration_seconds`.
 
 ### GET `/api/status`
-Returns whether alerts are on and whether any are waiting. Never includes the webhook address.
+The internet provider (`isp`: `name`, `asn`, registered `owner`; null if unknown) and the alerts. Returns whether alerts are on and whether any are waiting. Never includes the webhook address.
 
 ### GET `/api/arp-entries`
 Returns all IP addresses. Each entry has `online` (seen in the last 15 minutes) and `recent` (new in the last 7 days); `new_count` counts the recent ones.
@@ -387,7 +395,8 @@ Configure in `docker-compose.yml`:
 | `TZ` | `UTC` | Timezone (e.g., `Europe/Amsterdam`) |
 | `SCAN_INTERVAL_SECONDS` | `300` | Time between ARP scans; `0` turns scanning off |
 | `WEBHOOK_URL` | | Address that receives alerts; empty turns alerts off |
-| `WEBHOOK_EVENTS` | `new_device outage_started outage_ended` | Which alerts to send |
+| `WEBHOOK_EVENTS` | `new_device outage_started outage_ended isp_changed` | Which alerts to send |
+| `ISP_NAMES` | (empty) | Your own provider names by AS number: `1136=My provider, 33915=Ziggo` |
 | `OUTAGE_TARGETS` | `1.1.1.1:443 8.8.8.8:443 9.9.9.9:443` | Services used to check the internet connection |
 | `FLASK_PORT` | `5000` | Port for web dashboard |
 | `SPEEDTEST_INTERVAL_HOURS` | `6` | Hours between speedtest runs (default: 6 hours) |

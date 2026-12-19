@@ -10,6 +10,7 @@ import sqlite3
 import logging
 
 import alerts
+import isp
 from common import VERSION, init_db, is_private_mac, normalize_mac, vendor
 
 logging.basicConfig(level=logging.INFO)
@@ -138,7 +139,7 @@ def get_outages():
 
 @app.route('/api/status')
 def get_status():
-    """Get the state of the alerts; never includes the webhook address"""
+    """Get the internet provider and the state of the alerts; never includes the webhook address"""
     try:
         with get_db_connection() as conn:
             pending = conn.execute("SELECT COUNT(*) FROM alerts WHERE status = 'pending'").fetchone()[0]
@@ -148,7 +149,9 @@ def get_status():
             learning = conn.execute(
                 "SELECT value FROM meta WHERE key = 'learning_until' AND value > datetime('now')"
             ).fetchone()
+            provider = isp.current(conn)
             return jsonify({
+                'isp': provider and {'name': provider['name'], 'asn': provider['asn'], 'owner': provider['holder']},
                 'alerts_on': bool(alerts.webhook_url()),
                 'alerts_pending': pending,
                 'alerts_error': error[0] if error else None,
@@ -302,7 +305,7 @@ def get_speedtest_results():
             cursor = conn.execute(
                 f"""
                 SELECT id, timestamp, download_mbps, upload_mbps, {PING} AS ping_ms,
-                       server_name, server_location, error_message,
+                       server_name, server_location, isp, error_message,
                        CASE WHEN {VALID_SPEEDTEST} THEN 'success' ELSE 'error' END AS status
                 FROM speedtest_results
                 WHERE timestamp > datetime('now', ?)
@@ -324,7 +327,7 @@ def get_speedtest_latest():
             cursor = conn.execute(
                 f"""
                 SELECT id, timestamp, download_mbps, upload_mbps, {PING} AS ping_ms,
-                       server_name, server_location, status, error_message
+                       server_name, server_location, isp, status, error_message
                 FROM speedtest_results
                 WHERE {VALID_SPEEDTEST}
                 ORDER BY timestamp DESC

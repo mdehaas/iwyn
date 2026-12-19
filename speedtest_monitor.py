@@ -13,6 +13,9 @@ import threading
 from datetime import datetime, timedelta, timezone
 import json
 
+import isp
+from common import init_db
+
 logging.basicConfig(
     level=logging.INFO,
     format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
@@ -28,6 +31,7 @@ class SpeedtestMonitor:
         self.interval_hours = interval_hours
         self.interval_seconds = interval_hours * 3600
         self.init_database()
+        self.isp_checker = isp.Checker()
     
     def init_database(self):
         """Initialize speedtest table in database"""
@@ -158,13 +162,14 @@ class SpeedtestMonitor:
                 conn.execute(
                     """
                     INSERT INTO speedtest_results 
-                    (download_mbps, upload_mbps, ping_ms, status, error_message)
-                    VALUES (?, ?, ?, ?, ?)
+                    (download_mbps, upload_mbps, ping_ms, isp, status, error_message)
+                    VALUES (?, ?, ?, ?, ?, ?)
                     """,
                     (
                         result.get('download_mbps'),
                         result.get('upload_mbps'),
                         result.get('ping_ms'),
+                        result.get('isp'),
                         result.get('status', 'unknown'),
                         result.get('error_message')
                     )
@@ -222,11 +227,13 @@ class SpeedtestMonitor:
         
         # Run test on startup if no results exist
         self.check_and_run_test()
+        self.isp_checker.check()
         
         while True:
             try:
                 time.sleep(60)  # Check every minute if test is due
                 self.check_and_run_test()
+                self.isp_checker.check()
             except Exception as e:
                 logger.error(f"Error in monitor loop: {e}")
                 time.sleep(60)
@@ -234,8 +241,10 @@ class SpeedtestMonitor:
     def check_and_run_test(self):
         """Check if test is due and run if necessary"""
         if self.should_run_test():
+            provider = isp.refresh()
             result = self.run_speedtest()
             if result:
+                result['isp'] = provider
                 self.store_result(result)
 
 def main():
@@ -244,6 +253,7 @@ def main():
     import os
     interval_hours = int(os.getenv('SPEEDTEST_INTERVAL_HOURS', '6'))
     
+    init_db()
     monitor = SpeedtestMonitor(interval_hours=interval_hours)
     
     # Run monitor in main thread

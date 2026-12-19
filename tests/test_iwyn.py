@@ -10,6 +10,7 @@ import unittest
 from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 from http.server import BaseHTTPRequestHandler, HTTPServer
+from unittest import mock
 from ipaddress import ip_network
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -20,8 +21,10 @@ common.DB_PATH = os.path.join(folder, "test.db")
 import alerts
 import arp_collector
 import dashboard
+import isp
 import netscan
 import outage_monitor
+import speedtest_monitor
 from common import to_db, utcnow
 from netscan import Interface, Sighting
 
@@ -251,6 +254,102 @@ class Outages(Base):
         self.monitor = outage_monitor.OutageMonitor()
         self.run_checks(True, start=utcnow())
         self.assertEqual(rows("SELECT ended_at FROM outages"), [(to_db(start + timedelta(seconds=30)),)])
+
+
+class Provider(Base):
+    KPN, ODIDO = (1136, "KPN KPN B.V."), (50266, "Odido Odido Netherlands B.V.")
+
+    def setUp(self):
+        super().setUp()
+        os.environ.pop("ISP_NAMES", None)
+        self.addCleanup(os.environ.pop, "ISP_NAMES", None)
+
+    def refresh(self, result):
+        with mock.patch.object(isp, "lookup", side_effect=[result]):
+            return isp.refresh()
+
+    def alerts(self):
+        return [json.loads(p)["message"] for p, in rows("SELECT payload FROM alerts WHERE event = 'isp_changed'")]
+
+    def test_names(self):
+        for asn, holder, name in (
+                (1136, "KPN KPN B.V.", "KPN"), (3265, "XS4ALL-NL KPN B.V.", "KPN"),
+                (33915, "TNF-AS Vodafone Libertel B.V.", "VodafoneZiggo"), (3320, "DTAG Deutsche Telekom AG", "Deutsche Telekom"),
+                (7922, "COMCAST-7922 - Comcast Cable Communications, LLC", "Comcast Cable Communications"),
+                (4713, "OCN - NTT DOCOMO BUSINESS,Inc.", "NTT DOCOMO BUSINESS"), (12322, "PROXAD Free SAS", "Free"),
+                (8283, "COLOCLUE-AS Netwerkvereniging Coloclue", "Netwerkvereniging Coloclue"),
+                (701, "UUNET - Verizon Business", "Verizon Business"), (64500, "ONLYCODE", "ONLYCODE"),
+                (64500, "", "AS64500"), (64500, None, "AS64500")):
+            self.assertEqual(isp.readable(asn, holder), name)
+        os.environ["ISP_NAMES"] = "AS1136 = My provider, x=y, 5=, 33915=Ziggo"
+        self.assertEqual(isp.own_names(), {1136: "My provider", 33915: "Ziggo"})
+        self.assertEqual(isp.readable(1136, "KPN KPN B.V."), "My provider")
+
+    def test_change_alerts_once(self):
+        self.assertEqual(self.refresh(self.KPN), "KPN")
+        self.refresh(self.KPN)
+        self.refresh((1136, "KPN Newname B.V."))   # renamed after a merger
+        self.refresh((3265, "XS4ALL Newname B.V."))  # another network of the same provider
+        self.assertEqual(self.alerts(), [])
+        self.assertEqual(self.refresh(self.ODIDO), "Odido Netherlands")
+        self.refresh(self.ODIDO)
+        self.assertEqual(self.alerts(), [
+            "The internet connection now uses Odido Netherlands (AS50266) instead of Newname (AS3265)"])
+
+    def test_failure_keeps_the_last_one_and_hides_the_address(self):
+        self.assertIsNone(self.refresh(OSError("203.0.113.9")))
+        self.refresh(self.KPN)
+        with self.assertLogs("isp") as log:
+            self.assertEqual(self.refresh(OSError("203.0.113.9")), "KPN")
+        self.assertNotIn("203.0.113.9", "".join(log.output))
+
+    def test_lookup(self):
+        paths = []
+
+        def get(path, ipv4=False):
+            paths.append((path.rpartition("=")[2], ipv4))
+            if "whats-my-ip" in path:
+                if ipv4:
+                    raise OSError("no IPv4")
+                return {"ip": "2001:db8::1"}
+            return {"asns": ["3265", "1136"]} if "network-info" in path else {"holder": "KPN KPN B.V."}
+        with mock.patch.object(isp, "get", get):
+            self.assertEqual(isp.lookup(1136), (1136, "KPN KPN B.V."))
+            self.assertEqual(isp.lookup()[0], 3265)
+        self.assertIn(("2001%3Adb8%3A%3A1", False), paths)
+        with mock.patch.object(isp, "get", lambda path, ipv4=False: {"ip": "203.0.113.9", "asns": []}):
+            self.assertRaises(ValueError, isp.lookup)
+
+    def test_when_to_check(self):
+        now = utcnow()
+        self.assertTrue(isp.Checker().due(now))
+        self.refresh(self.KPN)
+        checker = isp.Checker()
+        self.assertFalse(checker.due(now))
+        self.assertTrue(checker.due(now + timedelta(hours=25)))
+        checker.last_try = now + timedelta(hours=25)
+        self.assertFalse(checker.due(now + timedelta(hours=25, minutes=5)))
+        self.assertTrue(checker.due(now + timedelta(hours=25, minutes=16)))
+        checker.last_try = None
+        with common.database() as conn:
+            conn.execute("INSERT INTO outages (started_at, last_failed_at) VALUES (?, ?)", (ago(), ago()))
+        self.assertFalse(checker.due(now + timedelta(hours=25)))  # no internet: no point in asking
+        with common.database() as conn:
+            conn.execute("UPDATE outages SET ended_at = ?", (to_db(now + timedelta(minutes=2)),))
+        self.assertTrue(checker.due(now + timedelta(minutes=3)))
+
+    def test_speedtest_stores_the_provider(self):
+        monitor = speedtest_monitor.SpeedtestMonitor(common.DB_PATH)
+        result = {"download_mbps": 100.0, "upload_mbps": 50.0, "ping_ms": 5.0, "status": "success"}
+        with mock.patch.object(monitor, "run_speedtest", return_value=result), \
+                mock.patch.object(isp, "lookup", return_value=self.KPN):
+            monitor.check_and_run_test()
+        self.assertEqual(rows("SELECT download_mbps, upload_mbps, ping_ms, isp, status FROM speedtest_results"),
+                         [(100.0, 50.0, 5.0, "KPN", "success")])
+        client = dashboard.app.test_client()
+        self.assertEqual(client.get("/api/speedtest-results").json[0]["isp"], "KPN")
+        self.assertEqual(client.get("/api/speedtest-latest").json["isp"], "KPN")
+        self.assertEqual(client.get("/api/status").json["isp"], {"name": "KPN", "asn": 1136, "owner": "KPN KPN B.V."})
 
 
 class Api(Base):

@@ -179,6 +179,7 @@ td.name { white-space: normal; overflow-wrap: anywhere; min-width: 200px; }
         <option value="7">Last 7 days</option><option value="30" selected>Last 30 days</option>
         <option value="90">Last 90 days</option><option value="36500">All time</option>
       </select>
+      <span id="p-isp" hidden></span>
       <span class="count" id="p-count"></span>
     </div>
     <div class="card pad">
@@ -195,7 +196,7 @@ td.name { white-space: normal; overflow-wrap: anywhere; min-width: 200px; }
         <thead><tr><th>Start</th><th>End</th><th class="num">Duration</th></tr></thead><tbody id="o-body"></tbody>
       </table></div></div>
     <details class="card"><summary>All tests in this period</summary><div class="scroll"><table>
-      <thead><tr><th>Time</th><th class="num">Download (Mbps)</th><th class="num">Upload (Mbps)</th><th class="num">Ping (ms)</th><th>Result</th></tr></thead>
+      <thead><tr><th>Time</th><th class="num">Download (Mbps)</th><th class="num">Upload (Mbps)</th><th class="num">Ping (ms)</th><th>Provider</th><th>Result</th></tr></thead>
       <tbody id="p-body"></tbody>
     </table></div></details>
   </section>
@@ -398,6 +399,11 @@ async function loadOutageTile() {
 }
 async function loadStatus() {
   const s = await api('/api/status');
+  $('p-isp').hidden = !s.isp;
+  if (s.isp) {
+    $('p-isp').textContent = `Provider: ${s.isp.name} (AS${s.isp.asn})`;
+    $('p-isp').title = 'Registered owner: ' + s.isp.owner;
+  }
   $('f-alerts').textContent = !s.alerts_on ? 'Alerts are off: no webhook is set.'
     : s.alerts_error ? `Alerts are on, but ${plural(s.alerts_pending, 'alert')} could not be delivered yet: ${s.alerts_error}.`
     : s.learning_until ? `Alerts are on. New devices are announced from ${toDate(s.learning_until).toLocaleTimeString(undefined, {hour: '2-digit', minute: '2-digit'})}.`
@@ -442,6 +448,7 @@ function renderSpeed() {
   $('p-body').replaceChildren(...[...tests].reverse().map(t => h('tr', {},
     h('td', {}, fmtFull(t.date)),
     ...['download_mbps', 'upload_mbps', 'ping_ms'].map(k => h('td', {className: 'num'}, t.ok && t[k] != null ? t[k].toFixed(1) : '–')),
+    h('td', {}, t.isp || '–'),
     h('td', {}, t.ok ? 'OK' : 'Failed' + (t.error_message ? ': ' + t.error_message : '')))));
 }
 function niceStep(max) {
