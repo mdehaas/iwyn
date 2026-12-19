@@ -1,3 +1,8 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/iwyn-logo-dark.svg">
+  <img src="docs/iwyn-logo-light.svg" alt="IWYN" width="240">
+</picture>
+
 # IWYN: I Watch Your Network
 
 A containerized ARP monitoring solution that captures network ARP activity, stores it in a SQLite database, and provides a real-time web dashboard for visualization.
