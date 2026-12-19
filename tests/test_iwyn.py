@@ -374,7 +374,7 @@ class Api(Base):
 
     def test_footer(self):
         page = self.client.get("/").text
-        self.assertIn(f"IWYN v{common.VERSION} ", page)
+        self.assertIn(f"IWYN {common.VERSION} ", page)
         self.assertIn("https://www.gnu.org/licenses/gpl-3.0.html", page)
 
     def test_status_and_outages(self):

@@ -7,7 +7,7 @@ import sqlite3
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 
-# Shown in the dashboard; the image tag is "v" + this
+# Shown in the dashboard; the git tag and the image tag are the same
 VERSION = "0.0.11"
 
 DB_PATH = os.getenv("DB_PATH", "/var/lib/arpwatch/arp.db")

@@ -1,13 +1,13 @@
 name: Publish image to Docker Hub
 
-# Runs for each version tag (v1.2.3). An existing tag can also be published by hand.
+# Runs for each version tag (1.2.3). An existing tag can also be published by hand.
 on:
   push:
-    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+    tags: ['[0-9]+.[0-9]+.[0-9]+']
   workflow_dispatch:
     inputs:
       tag:
-        description: Existing version tag to publish, such as v0.0.11
+        description: Existing version tag to publish, such as 0.0.12
         required: true
 
 permissions:
@@ -33,9 +33,9 @@ jobs:
 
       - name: Check the version
         run: |
-          [[ $TAG =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::$TAG is not a version tag"; exit 1; }
+          [[ $TAG =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::$TAG is not a version tag"; exit 1; }
           version=$(sed -n 's/^VERSION = "\(.*\)".*/\1/p' common.py | tr -d '\r')
-          [ "v$version" = "$TAG" ] || { echo "::error::VERSION in common.py is $version, but the tag is $TAG"; exit 1; }
+          [ "$version" = "$TAG" ] || { echo "::error::VERSION in common.py is $version, but the tag is $TAG"; exit 1; }
           echo "VERSION=$version" >> "$GITHUB_ENV"
 
       - name: Build
@@ -64,12 +64,12 @@ jobs:
       - name: Push
         run: |
           # 0.0, 0 and latest only move when this is the newest version they cover
-          newest() { git tag -l "$1" --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sed -n 1p; }
+          newest() { git tag -l "$1" --sort=-v:refname | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | sed -n 1p; }
           minor=${VERSION%.*} major=${VERSION%%.*}
           tags=("$VERSION")
-          if [ "$(newest "v$minor.*")" = "$TAG" ]; then tags+=("$minor"); fi
-          if [ "$(newest "v$major.*")" = "$TAG" ]; then tags+=("$major"); fi
-          if [ "$(newest "v*")" = "$TAG" ]; then tags+=(latest); fi
+          if [ "$(newest "$minor.*")" = "$TAG" ]; then tags+=("$minor"); fi
+          if [ "$(newest "$major.*")" = "$TAG" ]; then tags+=("$major"); fi
+          if [ "$(newest "*")" = "$TAG" ]; then tags+=(latest); fi
           for tag in "${tags[@]}"; do
             docker tag "$IMAGE:$VERSION" "$IMAGE:$tag"
             docker push "$IMAGE:$tag"

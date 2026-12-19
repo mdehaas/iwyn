@@ -458,7 +458,7 @@ Configure in `docker-compose.yml`:
 ## 📦 Releasing
 
 1. Set `VERSION` in `common.py`, for example `0.0.12`, and commit it.
-2. Tag that commit `v0.0.12` and push the branch and the tag.
+2. Tag that commit `0.0.12` and push the branch and the tag.
 
 The workflow `.github/workflows/publish.yml` then builds the image, runs the unit tests and publishes it to Docker Hub. It needs the repository secrets `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN`.
 
