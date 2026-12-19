@@ -26,7 +26,18 @@ A containerized ARP monitoring solution that captures network ARP activity, stor
 
 ## 🚀 Quick Start
 
-### 1. Build the Docker Image
+### 1. Get the Docker Image
+
+Released versions are on Docker Hub as `mdehaas/iwyn` (amd64). To use one, replace `build: .` in `docker-compose.yml` with `image: mdehaas/iwyn:latest`.
+
+| Tag | Follows |
+|---|---|
+| `0.0.11` | exactly this version |
+| `0.0` | the newest 0.0.x |
+| `0` | the newest 0.x |
+| `latest` | the newest version |
+
+Or build it yourself:
 
 ```bash
 docker-compose build
@@ -434,6 +445,13 @@ Configure in `docker-compose.yml`:
    ```bash
    docker stats arpwatch
    ```
+
+## 📦 Releasing
+
+1. Set `VERSION` in `common.py`, for example `0.0.12`, and commit it.
+2. Tag that commit `v0.0.12` and push the branch and the tag.
+
+The workflow `.github/workflows/publish.yml` then builds the image, runs the unit tests and publishes it to Docker Hub. It needs the repository secrets `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN`.
 
 ## 🤝 Contributing
 
