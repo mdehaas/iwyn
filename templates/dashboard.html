@@ -454,9 +454,10 @@ function renderSpeed() {
   const points = perDay ? daily(ok) : ok;
   $('p-count').textContent = plural(tests.length, 'test') + (failed ? `, ${failed} failed` : '');
   $('p-sub1').textContent = 'Mbps, ' + (perDay ? 'average per day' : 'every test');
-  $('p-sub2').textContent = 'Milliseconds, ' + (perDay ? 'average per day' : days > 7 ? 'average per hour' : 'every measurement') + '. Lower is better.';
+  $('p-sub2').textContent = 'Milliseconds, ' + (perDay ? 'average per day' : days > 7 ? 'average per hour' : 'every measurement') + '. Lower is better.'
+    + (pings.some(fromTest) ? ` Up to ${fmtDay(pings.findLast(fromTest).date)} from the speed tests, which use another server.` : '');
   drawChart($('c-speed'), points, [{key: 'download_mbps', label: 'Download', color: 'var(--down)'}, {key: 'upload_mbps', label: 'Upload', color: 'var(--up)'}], 'Mbps', perDay, 260, 2 * DAY, 'No successful speed tests in this period.');
-  drawChart($('c-ping'), perDay ? daily(pings) : pings, [{key: 'ping_ms', label: 'Ping', color: 'var(--down)'}], 'ms', perDay, 180, perDay ? 2 * DAY : 3 * usualStep(pings), 'No ping measurements in this period.');
+  drawChart($('c-ping'), perDay ? daily(pings) : pings, [{key: 'ping_ms', label: 'Ping', color: 'var(--down)'}], 'ms', perDay, 180, perDay ? 2 * DAY : pingGap, 'No ping measurements in this period.');
   $('p-body').replaceChildren(...[...tests].reverse().map(t => h('tr', {},
     h('td', {}, fmtFull(t.date)),
     ...['download_mbps', 'upload_mbps', 'ping_ms'].map(k => h('td', {className: 'num'}, t.ok && t[k] != null ? t[k].toFixed(1) : '–')),
@@ -464,16 +465,18 @@ function renderSpeed() {
     h('td', {}, t.ok ? 'OK' : 'Failed' + (t.error_message ? ': ' + t.error_message : '')))));
 }
 const DAY = 86400000;
-// The time between two measurements is a setting, so take it from the data
-function usualStep(points) {
-  const steps = points.slice(1).map((p, i) => p.date - points[i].date).sort((a, b) => a - b);
-  return steps[steps.length >> 1] || 0;
+const fromTest = p => p.source === 'speedtest';
+// The time between two pings is a setting that can change: compare with the steps before and after
+function pingGap(points, i) {
+  if (fromTest(points[i - 1])) return 2 * DAY;
+  const step = n => n > 0 && n < points.length ? points[n].date - points[n - 1].date : 0;
+  return 3 * Math.max(step(i - 1), step(i + 1));
 }
 function niceStep(max) {
   const raw = max / 4, mag = 10 ** Math.floor(Math.log10(raw));
   return [1, 2, 2.5, 5, 10].find(m => m * mag >= raw) * mag;
 }
-// No line is drawn through periods longer than 'gap' without measurements
+// No line is drawn through periods longer than 'gap' (a time, or a function) without measurements
 function drawChart(box, points, series, unit, perDay, height, gap, emptyText) {
   if (!points.length) { box.replaceChildren(h('div', {className: 'empty'}, emptyText)); return; }
   const width = box.clientWidth;
@@ -503,7 +506,9 @@ function drawChart(box, points, series, unit, perDay, height, gap, emptyText) {
   const endLabels = [];
   for (const s of series) {
     let path = '';
-    points.forEach((p, i) => { path += (i && p.date - points[i - 1].date <= gap ? 'L' : 'M') + x(+p.date).toFixed(1) + ' ' + y(p[s.key]).toFixed(1); });
+    const joined = i => i > 0 && i < points.length && points[i].date - points[i - 1].date <= (typeof gap === 'function' ? gap(points, i) : gap);
+    // 'h0' makes a point without neighbours visible
+    points.forEach((p, i) => { path += (joined(i) ? 'L' : 'M') + x(+p.date).toFixed(1) + ' ' + y(p[s.key]).toFixed(1) + (joined(i) || joined(i + 1) ? '' : 'h0'); });
     const last = points[points.length - 1];
     root.append(svg('path', {d: path, fill: 'none', stroke: s.color, 'stroke-width': 2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round'}),
       svg('circle', {cx: x(+last.date), cy: y(last[s.key]), r: 4, fill: s.color, stroke: 'var(--surface)', 'stroke-width': 2}));
@@ -524,7 +529,7 @@ function drawChart(box, points, series, unit, perDay, height, gap, emptyText) {
     cross.setAttribute('x1', px); cross.setAttribute('x2', px); cross.setAttribute('visibility', 'visible');
     dots.forEach((dot, n) => { dot.setAttribute('cx', px); dot.setAttribute('cy', y(p[series[n].key])); dot.setAttribute('visibility', 'visible'); });
     tip.replaceChildren(h('div', {className: 'muted'}, perDay ? fmtDay(p.date) + ' ' + p.date.getFullYear() : fmtFull(p.date)),
-      ...series.map(s => { const key = h('i', {className: 'key'}); key.style.background = s.color; return h('div', {}, key, h('b', {}, p[s.key].toFixed(1) + ' ' + unit), ' ' + s.label); }));
+      ...series.map(s => { const key = h('i', {className: 'key'}); key.style.background = s.color; return h('div', {}, key, h('b', {}, p[s.key].toFixed(1) + ' ' + unit), ' ' + s.label + (fromTest(p) ? ' (speed test)' : '')); }));
     tip.hidden = false;
     tip.style.left = (px + 12 + tip.offsetWidth > width ? Math.max(0, px - 12 - tip.offsetWidth) : px + 12) + 'px';
   };

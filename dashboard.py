@@ -326,14 +326,24 @@ def get_speedtest_results():
 
 @app.route('/api/ping-results')
 def get_ping_results():
-    """Get pings, oldest first: each one up to 7 days, the average per hour for longer periods"""
+    """Get pings, oldest first: each one up to 7 days, the average per hour for longer periods.
+    Before the first separate ping, the pings of the speed tests are used"""
     try:
         days = request.args.get('days', 30, type=int)
-        columns, group = ("timestamp, ping_ms", "") if days <= 7 else (
-            "MAX(timestamp) AS timestamp, AVG(ping_ms) AS ping_ms", "GROUP BY substr(timestamp, 1, 13)")
+        columns, group = ("timestamp, ping_ms, source", "") if days <= 7 else (
+            "MAX(timestamp) AS timestamp, AVG(ping_ms) AS ping_ms, source", "GROUP BY source, substr(timestamp, 1, 13)")
         with get_db_connection() as conn:
             cursor = conn.execute(
-                f"SELECT {columns} FROM ping_results WHERE timestamp > datetime('now', ?) {group} ORDER BY timestamp",
+                f"""
+                SELECT {columns} FROM (
+                    SELECT timestamp, ping_ms, 'ping' AS source FROM ping_results
+                    UNION ALL
+                    SELECT timestamp, {PING}, 'speedtest' FROM speedtest_results
+                    WHERE {VALID_SPEEDTEST}
+                      AND timestamp < COALESCE((SELECT MIN(timestamp) FROM ping_results), '9999-12-31')
+                )
+                WHERE timestamp > datetime('now', ?) {group} ORDER BY timestamp
+                """,
                 (f'-{days} days',)
             )
             return jsonify([dict(row) for row in cursor.fetchall()])

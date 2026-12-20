@@ -319,7 +319,7 @@ Get speedtest results history. Use `days` to get every test in that period. Test
 ```
 
 ### GET `/api/ping-results?days=30`
-Get ping measurements, oldest first: each one up to 7 days, the average per hour for longer periods. `ping_ms` is null when there was no answer.
+Get ping measurements, oldest first: each one up to 7 days, the average per hour for longer periods. `ping_ms` is null when there was no answer. `source` is `ping`, or `speedtest` for the time before the first separate ping.
 
 ### GET `/api/speedtest-latest`
 Get the latest speedtest result.

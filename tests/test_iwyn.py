@@ -361,6 +361,7 @@ class Ping(Base):
         for name in ("PING_INTERVAL_MINUTES", "TEST_INTERVAL"):
             os.environ.pop(name, None)
             self.addCleanup(os.environ.pop, name, None)
+        speedtest_monitor.SpeedtestMonitor(common.DB_PATH)  # creates its own table
 
     def check(self, **result):
         with mock.patch.object(ping.subprocess, "run", **result) as run:
@@ -409,6 +410,20 @@ class Ping(Base):
         client = dashboard.app.test_client()
         self.assertEqual([p["ping_ms"] for p in client.get("/api/ping-results?days=7").json], [10.0, 20.0, None, None])
         self.assertEqual([p["ping_ms"] for p in client.get("/api/ping-results?days=30").json], [15.0, None])
+
+    def test_api_keeps_the_older_pings(self):
+        with common.database() as conn:
+            for hours, down, value in ((30, 100, 25.0), (24, 0, 26.0), (18, 100, 1800000.0), (12, 100, 27.0), (1, 100, 28.0)):
+                conn.execute("INSERT INTO speedtest_results (timestamp, download_mbps, upload_mbps, ping_ms) VALUES (?, ?, 50, ?)",
+                             (ago(hours=hours), down, value))
+        client = dashboard.app.test_client()
+        found = lambda days: [(p["source"], p["ping_ms"]) for p in client.get(f"/api/ping-results?days={days}").json]
+        old = [("speedtest", 25.0), ("speedtest", None), ("speedtest", 27.0)]
+        self.assertEqual(found(7), old + [("speedtest", 28.0)])
+        with common.database() as conn:
+            conn.execute("INSERT INTO ping_results (timestamp, ping_ms) VALUES (?, 14.0)", (ago(hours=2),))
+        for days in (7, 30):
+            self.assertEqual(found(days), old + [("ping", 14.0)])
 
 
 class Api(Base):
