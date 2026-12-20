@@ -384,7 +384,7 @@ function showEvents(mac) {
 }
 
 /* ---- Internet speed ---- */
-let tests = [];
+let tests = [], pings = [];
 async function loadLatest() {
   const t = await api('/api/speedtest-latest');
   if (!t) return;
@@ -423,8 +423,8 @@ async function loadStatus() {
 let speedRequest = 0;
 async function loadSpeed() {
   const id = ++speedRequest;
-  const [result, outages] = await Promise.all([
-    api('/api/speedtest-results?days=' + $('p-days').value), api('/api/outages?days=' + $('p-days').value)]);
+  const [result, outages, pingResult] = await Promise.all(
+    ['speedtest-results', 'outages', 'ping-results'].map(name => api(`/api/${name}?days=${$('p-days').value}`)));
   if (id !== speedRequest) return;
   const total = outages.reduce((sum, o) => sum + o.duration_seconds, 0);
   $('o-sub').textContent = outages.length ? `${plural(outages.length, 'outage')}, ${duration(total)} in total` : 'No outages recorded in this period.';
@@ -432,6 +432,7 @@ async function loadSpeed() {
   $('o-body').replaceChildren(...outages.map(o => h('tr', {}, h('td', {}, fmtFull(toDate(o.started_at))),
     h('td', {}, o.ended_at ? fmtFull(toDate(o.ended_at)) : 'Still down'), h('td', {className: 'num'}, duration(o.duration_seconds)))));
   tests = result.reverse().map(t => ({...t, date: toDate(t.timestamp), ok: t.status === 'success'}));
+  pings = pingResult.filter(p => p.ping_ms != null).map(p => ({...p, date: toDate(p.timestamp)}));
   renderSpeed();
 }
 function daily(points) {
@@ -449,25 +450,32 @@ function daily(points) {
 }
 function renderSpeed() {
   const ok = tests.filter(t => t.ok), failed = tests.length - ok.length;
-  const perDay = Number($('p-days').value) > 30;
+  const days = Number($('p-days').value), perDay = days > 30;
   const points = perDay ? daily(ok) : ok;
   $('p-count').textContent = plural(tests.length, 'test') + (failed ? `, ${failed} failed` : '');
   $('p-sub1').textContent = 'Mbps, ' + (perDay ? 'average per day' : 'every test');
-  $('p-sub2').textContent = 'Milliseconds, ' + (perDay ? 'average per day' : 'every test') + '. Lower is better.';
-  drawChart($('c-speed'), points, [{key: 'download_mbps', label: 'Download', color: 'var(--down)'}, {key: 'upload_mbps', label: 'Upload', color: 'var(--up)'}], 'Mbps', perDay, 260);
-  drawChart($('c-ping'), points.filter(p => p.ping_ms != null), [{key: 'ping_ms', label: 'Ping', color: 'var(--down)'}], 'ms', perDay, 180);
+  $('p-sub2').textContent = 'Milliseconds, ' + (perDay ? 'average per day' : days > 7 ? 'average per hour' : 'every measurement') + '. Lower is better.';
+  drawChart($('c-speed'), points, [{key: 'download_mbps', label: 'Download', color: 'var(--down)'}, {key: 'upload_mbps', label: 'Upload', color: 'var(--up)'}], 'Mbps', perDay, 260, 2 * DAY, 'No successful speed tests in this period.');
+  drawChart($('c-ping'), perDay ? daily(pings) : pings, [{key: 'ping_ms', label: 'Ping', color: 'var(--down)'}], 'ms', perDay, 180, perDay ? 2 * DAY : 3 * usualStep(pings), 'No ping measurements in this period.');
   $('p-body').replaceChildren(...[...tests].reverse().map(t => h('tr', {},
     h('td', {}, fmtFull(t.date)),
     ...['download_mbps', 'upload_mbps', 'ping_ms'].map(k => h('td', {className: 'num'}, t.ok && t[k] != null ? t[k].toFixed(1) : '–')),
     h('td', {}, t.isp || '–'),
     h('td', {}, t.ok ? 'OK' : 'Failed' + (t.error_message ? ': ' + t.error_message : '')))));
 }
+const DAY = 86400000;
+// The time between two measurements is a setting, so take it from the data
+function usualStep(points) {
+  const steps = points.slice(1).map((p, i) => p.date - points[i].date).sort((a, b) => a - b);
+  return steps[steps.length >> 1] || 0;
+}
 function niceStep(max) {
   const raw = max / 4, mag = 10 ** Math.floor(Math.log10(raw));
   return [1, 2, 2.5, 5, 10].find(m => m * mag >= raw) * mag;
 }
-function drawChart(box, points, series, unit, perDay, height) {
-  if (!points.length) { box.replaceChildren(h('div', {className: 'empty'}, 'No successful speed tests in this period.')); return; }
+// No line is drawn through periods longer than 'gap' without measurements
+function drawChart(box, points, series, unit, perDay, height, gap, emptyText) {
+  if (!points.length) { box.replaceChildren(h('div', {className: 'empty'}, emptyText)); return; }
   const width = box.clientWidth;
   if (!width) return;
   const m = {top: 10, right: 46, bottom: 24, left: 40};
@@ -480,7 +488,7 @@ function drawChart(box, points, series, unit, perDay, height) {
   const x = t => m.left + (t - t0) / (t1 - t0) * (width - m.left - m.right);
   const y = v => height - m.bottom - v / top * (height - m.top - m.bottom);
   const root = svg('svg', {height, viewBox: `0 0 ${width} ${height}`, tabindex: 0, role: 'img',
-    'aria-label': `${series.map(s => s.label).join(' and ')} over time in ${unit}. Use the arrow keys to read values; all tests are in the table below.`});
+    'aria-label': `${series.map(s => s.label).join(' and ')} over time in ${unit}. Use the arrow keys to read values.`});
   for (let v = 0; v <= top + step / 2; v += step) {
     root.append(svg('line', {x1: m.left, x2: width - m.right, y1: y(v), y2: y(v), stroke: 'var(--grid)'}),
       svg('text', {x: m.left - 8, y: y(v) + 4, 'text-anchor': 'end'}, +v.toFixed(1)));
@@ -492,11 +500,10 @@ function drawChart(box, points, series, unit, perDay, height) {
     if (label !== previous) root.append(svg('text', {x: x(t), y: height - 6, 'text-anchor': i ? (i === ticks - 1 ? 'end' : 'middle') : 'start'}, label));
     previous = label;
   }
-  const GAP = 2 * 86400000;  // do not draw a line through periods without tests
   const endLabels = [];
   for (const s of series) {
     let path = '';
-    points.forEach((p, i) => { path += (i && p.date - points[i - 1].date <= GAP ? 'L' : 'M') + x(+p.date).toFixed(1) + ' ' + y(p[s.key]).toFixed(1); });
+    points.forEach((p, i) => { path += (i && p.date - points[i - 1].date <= gap ? 'L' : 'M') + x(+p.date).toFixed(1) + ' ' + y(p[s.key]).toFixed(1); });
     const last = points[points.length - 1];
     root.append(svg('path', {d: path, fill: 'none', stroke: s.color, 'stroke-width': 2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round'}),
       svg('circle', {cx: x(+last.date), cy: y(last[s.key]), r: 4, fill: s.color, stroke: 'var(--surface)', 'stroke-width': 2}));
@@ -583,7 +590,7 @@ $('p-days').addEventListener('change', refresh);
 let drawnWidth = 0;
 new ResizeObserver(() => {
   const width = $('c-speed').clientWidth;
-  if (width && width !== drawnWidth && tests.length) renderSpeed();
+  if (width && width !== drawnWidth && tests.length + pings.length) renderSpeed();
   drawnWidth = width;
 }).observe($('c-speed'));
 window.addEventListener('hashchange', showTab);

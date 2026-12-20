@@ -324,6 +324,23 @@ def get_speedtest_results():
         logger.error(f"Error fetching speedtest results: {e}")
         return jsonify({'error': str(e)}), 500
 
+@app.route('/api/ping-results')
+def get_ping_results():
+    """Get pings, oldest first: each one up to 7 days, the average per hour for longer periods"""
+    try:
+        days = request.args.get('days', 30, type=int)
+        columns, group = ("timestamp, ping_ms", "") if days <= 7 else (
+            "MAX(timestamp) AS timestamp, AVG(ping_ms) AS ping_ms", "GROUP BY substr(timestamp, 1, 13)")
+        with get_db_connection() as conn:
+            cursor = conn.execute(
+                f"SELECT {columns} FROM ping_results WHERE timestamp > datetime('now', ?) {group} ORDER BY timestamp",
+                (f'-{days} days',)
+            )
+            return jsonify([dict(row) for row in cursor.fetchall()])
+    except Exception as e:
+        logger.error(f"Error fetching ping results: {e}")
+        return jsonify({'error': str(e)}), 500
+
 @app.route('/api/speedtest-latest')
 def get_speedtest_latest():
     """Get latest speedtest result"""

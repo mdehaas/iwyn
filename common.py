@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Shared database access and helpers"""
 
+import logging
+import math
 import os
 import re
 import sqlite3
@@ -55,6 +57,11 @@ CREATE TABLE IF NOT EXISTS outages (
     last_failed_at TIMESTAMP NOT NULL,
     ended_at TIMESTAMP
 );
+CREATE TABLE IF NOT EXISTS ping_results (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    timestamp TIMESTAMP NOT NULL,
+    ping_ms REAL
+);
 CREATE TABLE IF NOT EXISTS alerts (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     event TEXT NOT NULL,
@@ -69,8 +76,24 @@ CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT);
 CREATE INDEX IF NOT EXISTS idx_arp_entries_ip ON arp_entries(ip_address);
 CREATE INDEX IF NOT EXISTS idx_arp_entries_mac ON arp_entries(mac_address);
 CREATE INDEX IF NOT EXISTS idx_arp_events_timestamp ON arp_events(timestamp);
+CREATE INDEX IF NOT EXISTS idx_ping_timestamp ON ping_results(timestamp);
 CREATE INDEX IF NOT EXISTS idx_alerts_status ON alerts(status, next_attempt);
 """
+
+
+def interval(name, default):
+    """Positive number from an environment variable; 0 means off, empty or invalid means the default"""
+    text = (os.getenv(name) or "").strip()
+    if not text:
+        return default
+    try:
+        value = float(text)
+        if math.isfinite(value) and 0 <= value <= 1_000_000:
+            return value
+    except ValueError:
+        pass
+    logging.getLogger(__name__).warning(f"{name} is not a valid number, using {default}")
+    return default
 
 
 def utcnow():

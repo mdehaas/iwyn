@@ -24,6 +24,7 @@ import dashboard
 import isp
 import netscan
 import outage_monitor
+import ping
 import speedtest_monitor
 from common import to_db, utcnow
 from netscan import Interface, Sighting
@@ -350,6 +351,64 @@ class Provider(Base):
         self.assertEqual(client.get("/api/speedtest-results").json[0]["isp"], "KPN")
         self.assertEqual(client.get("/api/speedtest-latest").json["isp"], "KPN")
         self.assertEqual(client.get("/api/status").json["isp"], {"name": "KPN", "asn": 1136, "owner": "KPN KPN B.V."})
+
+
+class Ping(Base):
+    OUTPUT = "64 bytes from 1.1.1.1: seq=0 ttl=57 time=14.0 ms\n64 bytes from 1.1.1.1: seq=1 ttl=57 time=16.0 ms\n"
+
+    def setUp(self):
+        super().setUp()
+        for name in ("PING_INTERVAL_MINUTES", "TEST_INTERVAL"):
+            os.environ.pop(name, None)
+            self.addCleanup(os.environ.pop, name, None)
+
+    def check(self, **result):
+        with mock.patch.object(ping.subprocess, "run", **result) as run:
+            ping.Checker().check()
+        return run.called
+
+    def test_setting(self):
+        for text, value in (("", 15), ("30", 30), ("0.5", 0.5), ("0", 0), (" 5 ", 5),
+                            ("-1", 15), ("abc", 15), ("nan", 15), ("inf", 15), ("1e300", 15)):
+            os.environ["TEST_INTERVAL"] = text
+            self.assertEqual(common.interval("TEST_INTERVAL", 15), value)
+
+    def test_store_average_then_wait(self):
+        answer = mock.Mock(stdout=self.OUTPUT)
+        self.assertTrue(self.check(return_value=answer))
+        self.assertFalse(self.check(return_value=answer))
+        self.assertEqual(rows("SELECT ping_ms FROM ping_results"), [(15.0,)])
+        checker, now = ping.Checker(), utcnow()
+        self.assertFalse(checker.due(now + timedelta(minutes=14)))
+        self.assertTrue(checker.due(now + timedelta(minutes=15)))
+        os.environ["PING_INTERVAL_MINUTES"] = "60"
+        self.assertFalse(ping.Checker().due(now + timedelta(minutes=58)))
+        self.assertTrue(ping.Checker().due(now + timedelta(minutes=60)))
+
+    def test_no_answer(self):
+        self.check(return_value=mock.Mock(stdout=""))
+        self.assertEqual(rows("SELECT ping_ms FROM ping_results"), [(None,)])
+        with common.database() as conn:
+            conn.execute("DELETE FROM ping_results")
+        with self.assertLogs("ping", "ERROR"):
+            self.check(side_effect=ping.subprocess.TimeoutExpired("ping", 30))
+        self.assertEqual(rows("SELECT ping_ms FROM ping_results"), [(None,)])
+
+    def test_off(self):
+        os.environ["PING_INTERVAL_MINUTES"] = "0"
+        self.assertFalse(self.check())
+        self.assertFalse(speedtest_monitor.SpeedtestMonitor(common.DB_PATH, 0).should_run_test())
+        self.assertTrue(speedtest_monitor.SpeedtestMonitor(common.DB_PATH, 6).should_run_test())
+
+    def test_api(self):
+        hour = utcnow().replace(minute=0, second=0) - timedelta(hours=3)
+        with common.database() as conn:
+            for minutes, value in ((0, 10.0), (15, 20.0), (30, None), (60, None)):
+                conn.execute("INSERT INTO ping_results (timestamp, ping_ms) VALUES (?, ?)",
+                             (to_db(hour + timedelta(minutes=minutes)), value))
+        client = dashboard.app.test_client()
+        self.assertEqual([p["ping_ms"] for p in client.get("/api/ping-results?days=7").json], [10.0, 20.0, None, None])
+        self.assertEqual([p["ping_ms"] for p in client.get("/api/ping-results?days=30").json], [15.0, None])
 
 
 class Api(Base):

@@ -20,8 +20,10 @@ services:
       - FLASK_PORT=5000
       # Address that receives alerts (optional)
       - WEBHOOK_URL=${WEBHOOK_URL:-}
-      # Speedtest interval in hours (default: 6)
-      - SPEEDTEST_INTERVAL_HOURS=6
+      # Hours between speed tests; 0 turns them off
+      - SPEEDTEST_INTERVAL_HOURS=${SPEEDTEST_INTERVAL_HOURS:-6}
+      # Minutes between ping measurements; 0 turns them off
+      - PING_INTERVAL_MINUTES=${PING_INTERVAL_MINUTES:-15}
     volumes:
       # Map a persistent volume so the ARP databases survive restarts
       - arpwatch-data:/var/lib/arpwatch

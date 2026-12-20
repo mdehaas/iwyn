@@ -179,7 +179,8 @@ A provider that uses the network of another one shows up as the owner of that ne
    - Periodically runs speedtest-cli (default: every 6 hours)
    - Stores download, upload, and ping results in SQLite
    - Tracks internet speed trends over time
-   - Can be configured via SPEEDTEST_INTERVAL_HOURS environment variable
+   - Measures the ping separately (default: every 15 minutes), never during a speed test
+   - Intervals: SPEEDTEST_INTERVAL_HOURS and PING_INTERVAL_MINUTES environment variables
 
 4. **Flask Dashboard** (Python)
    - RESTful API endpoints for data retrieval
@@ -227,6 +228,11 @@ A provider that uses the network of another one shows up as the owner of that ne
 - `status`: Test status (success/error)
 - `error_message`: Error details (if failed)
 - `data_used_gb`: Data used in GB (if available)
+
+**ping_results**
+- `id`: Primary key
+- `timestamp`: When the ping was measured
+- `ping_ms`: Average of 5 pings in milliseconds (empty: no answer)
 
 ## 🔌 API Endpoints
 
@@ -311,6 +317,9 @@ Get speedtest results history. Use `days` to get every test in that period. Test
   }
 ]
 ```
+
+### GET `/api/ping-results?days=30`
+Get ping measurements, oldest first: each one up to 7 days, the average per hour for longer periods. `ping_ms` is null when there was no answer.
 
 ### GET `/api/speedtest-latest`
 Get the latest speedtest result.
@@ -404,7 +413,8 @@ Configure in `docker-compose.yml`:
 | `ISP_NAMES` | (empty) | Your own provider names by AS number: `1136=My provider, 33915=Ziggo` |
 | `OUTAGE_TARGETS` | `1.1.1.1:443 8.8.8.8:443 9.9.9.9:443` | Services used to check the internet connection |
 | `FLASK_PORT` | `5000` | Port for web dashboard |
-| `SPEEDTEST_INTERVAL_HOURS` | `6` | Hours between speedtest runs (default: 6 hours) |
+| `SPEEDTEST_INTERVAL_HOURS` | `6` | Hours between speed tests; `0` turns them off |
+| `PING_INTERVAL_MINUTES` | `15` | Minutes between ping measurements (to 1.1.1.1); `0` turns them off |
 
 ## 🔐 Security Considerations
 

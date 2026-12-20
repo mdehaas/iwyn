@@ -14,7 +14,8 @@ from datetime import datetime, timedelta, timezone
 import json
 
 import isp
-from common import init_db
+import ping
+from common import init_db, interval
 
 logging.basicConfig(
     level=logging.INFO,
@@ -32,6 +33,7 @@ class SpeedtestMonitor:
         self.interval_seconds = interval_hours * 3600
         self.init_database()
         self.isp_checker = isp.Checker()
+        self.ping_checker = ping.Checker(db_path)
     
     def init_database(self):
         """Initialize speedtest table in database"""
@@ -183,6 +185,8 @@ class SpeedtestMonitor:
     
     def should_run_test(self):
         """Check if enough time has passed since last test"""
+        if not self.interval_hours:
+            return False
         try:
             # SQLite's CURRENT_TIMESTAMP is UTC, so compare with UTC
             now = datetime.now(timezone.utc).replace(tzinfo=None)
@@ -223,8 +227,10 @@ class SpeedtestMonitor:
     
     def monitor_loop(self):
         """Main monitoring loop"""
-        logger.info(f"Speedtest monitor started (interval: {self.interval_hours} hours)")
+        logger.info(f"Speedtest every {self.interval_hours:g} hours" if self.interval_hours else "Speedtest is off")
         
+        # Ping first, and never at the same time as a speedtest: that would raise the result
+        self.ping_checker.check()
         # Run test on startup if no results exist
         self.check_and_run_test()
         self.isp_checker.check()
@@ -232,6 +238,7 @@ class SpeedtestMonitor:
         while True:
             try:
                 time.sleep(60)  # Check every minute if test is due
+                self.ping_checker.check()
                 self.check_and_run_test()
                 self.isp_checker.check()
             except Exception as e:
@@ -249,9 +256,7 @@ class SpeedtestMonitor:
 
 def main():
     """Main entry point"""
-    # Can be configured via environment variable
-    import os
-    interval_hours = int(os.getenv('SPEEDTEST_INTERVAL_HOURS', '6'))
+    interval_hours = interval('SPEEDTEST_INTERVAL_HOURS', 6)
     
     init_db()
     monitor = SpeedtestMonitor(interval_hours=interval_hours)
