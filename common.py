@@ -10,7 +10,7 @@ from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 
 # Shown in the dashboard; the git tag and the image tag are the same
-VERSION = "0.0.14"
+VERSION = "0.0.15"
 
 DB_PATH = os.getenv("DB_PATH", "/var/lib/arpwatch/arp.db")
 OUI_FILES = ("/usr/share/hwdata/oui.txt", "/usr/share/ieee-data/oui.txt")
