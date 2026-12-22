@@ -116,6 +116,7 @@ td.name { white-space: normal; overflow-wrap: anywhere; min-width: 200px; }
   nav a { white-space: nowrap; font-size: 14px; }
   td.name { white-space: normal; word-break: break-all; min-width: 130px; max-width: 150px; }
   input[type=search] { max-width: none; flex-basis: 100%; }
+  #o-table td:not(.num) { white-space: normal; }
 }
 @media (max-width: 430px) {
   h1 { line-height: 1.2; }
@@ -244,6 +245,7 @@ const svg = (tag, attrs, text) => {
 // The database stores UTC without a zone
 const toDate = s => new Date(s.replace(' ', 'T') + 'Z');
 const fmtFull = d => d.toLocaleString(undefined, {day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit'});
+const fmtTime = d => d.toLocaleTimeString(undefined, {hour: '2-digit', minute: '2-digit'});
 const fmtDay = d => d.toLocaleDateString(undefined, {day: 'numeric', month: 'short'});
 function ago(d) {
   const min = Math.max(0, Math.round((Date.now() - d) / 60000));
@@ -429,8 +431,17 @@ async function loadSpeed() {
   const total = outages.reduce((sum, o) => sum + o.duration_seconds, 0);
   $('o-sub').textContent = outages.length ? `${plural(outages.length, 'outage')}, ${duration(total)} in total` : 'No outages recorded in this period.';
   $('o-table').hidden = !outages.length;
-  $('o-body').replaceChildren(...outages.map(o => h('tr', {}, h('td', {}, fmtFull(toDate(o.started_at))),
-    h('td', {}, o.ended_at ? fmtFull(toDate(o.ended_at)) : 'Still down'), h('td', {className: 'num'}, duration(o.duration_seconds)))));
+  // Short dates so the table fits on a phone: no year in the current year,
+  // and only the time for an end on the same day as the start
+  const when = d => d.getFullYear() === new Date().getFullYear()
+    ? d.toLocaleString(undefined, {day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'}) : fmtFull(d);
+  const end = o => {
+    if (!o.ended_at) return 'Still down';
+    const start = toDate(o.started_at), ended = toDate(o.ended_at);
+    return start.toDateString() === ended.toDateString() ? fmtTime(ended) : when(ended);
+  };
+  $('o-body').replaceChildren(...outages.map(o => h('tr', {}, h('td', {}, when(toDate(o.started_at))),
+    h('td', {}, end(o)), h('td', {className: 'num'}, duration(o.duration_seconds)))));
   tests = result.reverse().map(t => ({...t, date: toDate(t.timestamp), ok: t.status === 'success'}));
   pings = pingResult.filter(p => p.ping_ms != null).map(p => ({...p, date: toDate(p.timestamp)}));
   renderSpeed();
