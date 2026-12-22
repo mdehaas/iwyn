@@ -29,6 +29,17 @@ To try your build on your own network, copy `docker-compose.override.yml.example
 
 For changes to the dashboard, check it in a browser in light and dark mode and on a phone-sized screen.
 
+### Screenshots
+
+The screenshots in `docs/screenshots` show made-up data. When the dashboard looks different after a change, take them again:
+
+```sh
+tools/screenshots/take.sh               # uses mdehaas/iwyn:latest
+tools/screenshots/take.sh iwyn:dev      # or your own build
+```
+
+The script runs the dashboard from your source tree inside the image, fills a new database with the data from `tools/screenshots/mock_data.py`, and takes the screenshots with Firefox in the `jlesage/firefox` image. Both containers run on a Docker network without internet access. Look at the results before you commit them.
+
 ## Guidelines
 
 - **Keep it small.** The dashboard is a single file (`templates/dashboard.html`) in plain HTML, CSS and JavaScript, without libraries or a build step. Please keep it that way.
