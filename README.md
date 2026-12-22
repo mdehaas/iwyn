@@ -7,6 +7,8 @@
 
 A containerized ARP monitoring solution that captures network ARP activity, stores it in a SQLite database, and provides a real-time web dashboard for visualization.
 
+![The IWYN overview: summary tiles, download and upload, ping and outages](docs/screenshots/overview.png)
+
 ## 🎯 Features
 
 - **Real-time ARP monitoring** using arpwatch on multiple network interfaces
@@ -90,6 +92,22 @@ The page refreshes itself every 30 seconds, follows the light or dark setting of
 - **Devices**: one row per MAC address, with manufacturer. Search, filter, sort by clicking a column header, export as JSON. Click a name to change it, or an IP address to see the events of that device
 - **Events**: new devices, known devices on a new address and MAC changes, filtered by period, type and text
 - **Database viewer** (`/dbviewer`): run SELECT queries on the database
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/devices.png" alt="Devices tab: every device with name, IP address, manufacturer and last seen"><br>Devices, with manufacturer and online status</td>
+    <td width="50%"><img src="docs/screenshots/events.png" alt="Events tab: new devices, new addresses and a MAC change"><br>Events: new devices, new addresses and MAC changes</td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/rename.png" alt="Dialog to give a device a name"><br>Give a device a name</td>
+    <td><img src="docs/screenshots/dark.png" alt="Overview in dark mode with a tooltip on the speed graph"><br>Dark mode, with details on hover</td>
+  </tr>
+  <tr>
+    <td colspan="2" align="center"><img src="docs/screenshots/mobile.png" alt="Overview on a phone" width="300"><br>On a phone</td>
+  </tr>
+</table>
+
+The screenshots show made-up data, not a real network.
 
 ## 🔎 How devices are found
 
