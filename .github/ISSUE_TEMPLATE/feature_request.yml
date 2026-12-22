@@ -1,0 +1,27 @@
+name: Feature request
+description: Suggest a new feature or an improvement to IWYN
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem would this solve?
+      description: Describe what you want to do or know and why that is hard now.
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: Your idea
+      description: How should IWYN do it?
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives you considered
+  - type: textarea
+    id: context
+    attributes:
+      label: Anything else
+      description: Screenshots, examples from other tools, links.
