@@ -479,7 +479,7 @@ The workflow `.github/workflows/publish.yml` then builds the image, runs the uni
 
 ## 🤝 Contributing
 
-Feel free to submit issues and enhancement requests!
+Bug reports, ideas and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for how to report a problem, build and test IWYN, and open a pull request.
 
 ## 📄 License
 
