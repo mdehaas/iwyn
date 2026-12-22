@@ -10,7 +10,7 @@ Closes #
 
 ## Checklist
 
-- [ ] `python3 -m unittest discover -s tests` passes
+- [ ] The unit tests pass (see [CONTRIBUTING.md](https://github.com/mdehaas/iwyn/blob/main/CONTRIBUTING.md))
 - [ ] New or changed behaviour has tests where that is possible
 - [ ] The README is updated if users need to know about the change
 - [ ] No secrets or private details (webhook URLs, IP or MAC addresses, hostnames) in code, tests or screenshots

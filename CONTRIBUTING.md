@@ -17,11 +17,12 @@ Leave out anything private: your webhook URL, your public IP address, and MAC ad
 
 ### Building and testing
 
-IWYN runs in a container and the tests run inside the image, the same way GitHub Actions runs them:
+IWYN runs in a container. The tests are not part of the image: they run in it with your source folder mounted, the same way GitHub Actions runs them:
 
 ```sh
 docker build -t iwyn:dev .
-docker run --rm --entrypoint python3 iwyn:dev -m unittest discover -s tests
+docker run --rm --network none -e PYTHONDONTWRITEBYTECODE=1 -v "$PWD:/src:ro" -w /src \
+  --entrypoint python3 iwyn:dev -m unittest discover -s tests
 ```
 
 To try your build on your own network, copy `docker-compose.override.yml.example` to `docker-compose.override.yml`, set your interfaces and run `docker compose up -d --build`. The dashboard is on port 5000.
